@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Data Inventory Register 2026</title><link rel="stylesheet" href="_doc.css">
+<style>@page { size: A4 landscape; margin: 12mm; } table { font-size: 8pt; } td, th { padding: 3px 6px; }</style></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>Office of the Data Protection Officer<br>Confidential</small></div>
+<h1>Data Inventory Register</h1>
+<p class="sub">Version 1.4 · Owner: Data Protection Officer · Last reviewed: 3 Mar 2026 · Next review: Mar 2027</p>
+<p class="kv"><b>Personal data flow diagram:</b> DFD-PD-02, approved 3 Mar 2026 (Annex B)</p>
+<p class="kv"><b>Protection standard:</b> business-critical and personal data is encrypted at rest (AES-256: BitLocker on endpoints, TDE on databases) and in transit (TLS 1.2 or higher).</p>
+<p class="kv"><b>Leakage controls:</b> USB mass storage blocked by device control policy; DLP policy blocks NRIC numbers in outbound email; confidentiality clause in all employment and vendor contracts.</p>
+
+<h2>Business-critical data</h2>
+<table>
+<tr><th>ID</th><th>Data set</th><th>Description</th><th>Classification</th><th>Location</th><th>Owner</th><th>Retention</th></tr>
+<tr><td>D-01</td><td>Subscriber records</td><td>Names, NRIC, contact and address</td><td>Confidential – personal data</td><td>Subscriber CRM (SaaS, SG region)</td><td>Customer Ops</td><td>7 years after closure</td></tr>
+<tr><td>D-02</td><td>Billing and payments</td><td>Invoices, payment tokens, balances</td><td>Confidential</td><td>Billing ERP (HQ data centre)</td><td>Finance</td><td>7 years</td></tr>
+<tr><td>D-03</td><td>Call detail records</td><td>Network usage records for billing</td><td>Confidential</td><td>Mediation server (HQ)</td><td>Network Ops</td><td>12 months</td></tr>
+<tr><td>D-04</td><td>Employee HR files</td><td>Contracts, NRIC, bank details</td><td>Confidential – personal data</td><td>HR system (SaaS)</td><td>HR</td><td>TBD</td></tr>
+<tr><td>D-05</td><td>Retail CCTV footage</td><td>Video recordings at outlets</td><td>Restricted – personal data</td><td>Outlet video recorders</td><td>Retail Ops</td><td>30 days</td></tr>
+<tr><td>D-06</td><td>Marketing contact lists</td><td>Opt-in prospects, campaign lists</td><td>Internal – personal data</td><td>Microsoft 365 SharePoint</td><td>Marketing</td><td>TBD</td></tr>
+<tr><td>D-07</td><td>Supplier contracts</td><td>Signed contracts and pricing</td><td>Internal</td><td>Microsoft 365 SharePoint</td><td>Procurement</td><td>7 years after expiry</td></tr>
+<tr><td>D-08</td><td>Network configuration backups</td><td>Router and firewall configurations</td><td>Restricted</td><td>Configuration server (HQ)</td><td>Network Ops</td><td>1 year</td></tr>
+</table>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>

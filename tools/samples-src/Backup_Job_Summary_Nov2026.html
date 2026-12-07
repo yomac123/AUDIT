@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Backup Job Summary November 2026</title><link rel="stylesheet" href="_doc.css"></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>VaultKeeper Backup 12 (fictional)<br>Automated report</small></div>
+<h1>Backup Job Summary Report</h1>
+<p class="sub">Reporting period: 1 Nov 2026 – 30 Nov 2026 · Generated: 1 Dec 2026 08:00 · Backup server: HL-BK-01</p>
+
+<h2>Overview</h2>
+<p class="kv"><b>Protected systems:</b> Subscriber CRM database, Billing ERP, File server (HL-SV-FS01), Domain controllers, Microsoft 365 (Exchange Online mailboxes, SharePoint, OneDrive)</p>
+<p class="kv"><b>Schedule:</b> automated daily incremental at 01:00 and weekly full on Sunday at 02:00</p>
+<p class="kv"><b>Jobs run:</b> 60 · Successful: 58 of 60 · Failed: 2 (both retried successfully)</p>
+<p class="kv"><b>Success rate:</b> 96.7%</p>
+<p class="kv"><b>Last successful backup:</b> 30 Nov 2026 01:42</p>
+<p class="kv"><b>Encryption:</b> AES-256 enabled on all repositories</p>
+<p class="kv"><b>Access:</b> backup console restricted to 3 named administrators with MFA</p>
+<p class="kv"><b>Copies:</b> primary repository on-site (NAS-BK01); secondary offsite immutable copy in cloud object storage (object lock, 30 days)</p>
+<p class="kv"><b>Last restore test:</b> 14 Apr 2026 – file server folder restore, successful in 42 minutes</p>
+
+<h2>Job history (last 10 runs)</h2>
+<table>
+<tr><th>Date</th><th>Job</th><th>Systems</th><th>Type</th><th>Result</th><th>Duration</th><th>Size</th></tr>
+<tr><td>30 Nov 2026</td><td>Daily-Critical</td><td>CRM, ERP, FS01, DC</td><td>Incremental</td><td>Success</td><td>0:41</td><td>38 GB</td></tr>
+<tr><td>30 Nov 2026</td><td>M365-Daily</td><td>Exchange, SharePoint, OneDrive</td><td>Incremental</td><td>Success</td><td>0:22</td><td>12 GB</td></tr>
+<tr><td>29 Nov 2026</td><td>Weekly-Full</td><td>CRM, ERP, FS01, DC</td><td>Full</td><td>Success</td><td>3:05</td><td>1.42 TB</td></tr>
+<tr><td>29 Nov 2026</td><td>M365-Daily</td><td>Exchange, SharePoint, OneDrive</td><td>Incremental</td><td>Success</td><td>0:25</td><td>14 GB</td></tr>
+<tr><td>28 Nov 2026</td><td>Daily-Critical</td><td>CRM, ERP, FS01, DC</td><td>Incremental</td><td>Success</td><td>0:39</td><td>35 GB</td></tr>
+<tr><td>28 Nov 2026</td><td>M365-Daily</td><td>Exchange, SharePoint, OneDrive</td><td>Incremental</td><td>Success</td><td>0:21</td><td>11 GB</td></tr>
+<tr><td>27 Nov 2026</td><td>Daily-Critical</td><td>CRM, ERP, FS01, DC</td><td>Incremental</td><td>Failed, retried OK</td><td>1:12</td><td>37 GB</td></tr>
+<tr><td>27 Nov 2026</td><td>M365-Daily</td><td>Exchange, SharePoint, OneDrive</td><td>Incremental</td><td>Success</td><td>0:24</td><td>13 GB</td></tr>
+<tr><td>26 Nov 2026</td><td>Daily-Critical</td><td>CRM, ERP, FS01, DC</td><td>Incremental</td><td>Success</td><td>0:40</td><td>36 GB</td></tr>
+<tr><td>26 Nov 2026</td><td>M365-Daily</td><td>Exchange, SharePoint, OneDrive</td><td>Incremental</td><td>Success</td><td>0:23</td><td>12 GB</td></tr>
+</table>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>

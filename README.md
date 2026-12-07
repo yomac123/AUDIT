@@ -1,0 +1,107 @@
+# AuditPilot: Cyber Essentials audit assistant (FYP demo)
+
+A demonstration website for automating evidence collection and checking for the
+**CSA Cyber Essentials mark (2025 edition)**. It showcases two features:
+
+1. **AI-guided assessment** (`#/assistant`): a conversational assistant that scopes the
+   organisation, then walks through every applicable requirement in the nine audit domains.
+   It explains each clause, asks for specific evidence, verifies uploads on the spot, asks
+   follow-up questions about gaps and records the answer and remediation.
+2. **Automated evidence verification** (`#/verify`): upload PDFs or screenshots. The engine
+   extracts the text (pdf.js text layer, or Tesseract OCR for images), classifies the document,
+   extracts fields (dates, percentages, counts, settings, each with its source line), evaluates
+   them against the clause thresholds and recency rules, and cross-checks documents against each
+   other, e.g. the asset register's endpoint count vs. the anti-malware console.
+
+Supporting pages:
+
+- **Evidence library** (`#/library`): for each domain, the evidence auditors typically accept, how to
+  retrieve it (including PowerShell commands), what assessors check, and common rejections.
+- **Readiness report** (`#/report`): verdict, certification blockers, recommendations, and the evidence index.
+  You can print it or export it as JSON.
+
+The demo organisation is **Harbourline Telecom Pte. Ltd., a fictional company**. It has nine
+sample documents with deliberate gaps, such as a missing deepfake module, overdue restore
+tests, admins without MFA, and 8-character passwords. You can change the company name and
+scope in the organisation profile (top-right chip).
+
+## Run it
+
+Requires Node.js (any recent version). No install step.
+
+```powershell
+node server.js
+```
+
+Then open <http://localhost:5173>.
+
+The pages need to be served over http, because loading the samples and pdf.js does not work from `file://`.
+pdf.js and Tesseract.js load from a CDN on first use. Offline, the sample files fall back to
+cached text, and your own uploads need a connection.
+
+All processing happens in the browser and nothing is uploaded to a server. State is kept
+in `localStorage`; use **Organisation profile → Reset all demo data** to start over.
+
+## Structure
+
+```
+index.html                 app shell (top bar + router outlet)
+server.js                  dependency-free static server
+assets/css/styles.css      design system and page styles
+assets/js/kb.js            knowledge base: 9 domains, 61 requirements mapped to CE clauses,
+                           evidence library, retrieval steps, audit tips
+assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
+                           checks per document type, cross-document checks
+assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
+assets/js/ui.js            shared UI helpers (icons, pills, bars, modal, toast)
+assets/js/samples.js       generated: sample manifest + cached text (offline fallback)
+assets/js/views/*.js       home, assistant, verify, library, report
+samples/                   generated fictional evidence (PDF + PNG)
+tools/samples-src/         HTML sources of the sample evidence
+tools/build-samples.mjs    renders the samples with headless Edge/Chrome
+```
+
+## Regenerating the samples
+
+Edit the HTML in `tools/samples-src/`, then run:
+
+```powershell
+npm install --prefix tools pdfjs-dist@4
+```
+
+```powershell
+node tools/build-samples.mjs
+```
+
+The script prints PDFs and takes screenshots with headless Edge or Chrome. It then re-extracts the PDF text with
+the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
+
+## How requirement status is decided
+
+- Each evidence check returns *pass*, *warn*, *fail* or *unknown*. For each requirement:
+  - all pass → **Met**
+  - any fail → **Gap**, or **Partial** if other checks pass
+  - warn → **Partial**
+  - unknown → **Needs review**
+- An answer given in the assistant (Yes / Partially / No / Not sure, or a follow-up option) also sets the status.
+  When both exist, the more recent one wins.
+- Cross-document checks can override a single-document check. For example, end-of-support assets are
+  covered by a risk acceptance in the risk register, as allowed by A.2.4(g).
+
+## Scope and limitations
+
+- The assistant is a rule-based conversational engine driven by the knowledge base, so it runs
+  without an API key. An LLM could later replace the free-text understanding and explanations.
+  The verification rules would stay deterministic, so every result can be traced to a source line.
+- Field extraction is tuned to common report layouts, including the samples. Unfamiliar layouts may
+  only be partly understood. Those requirements are flagged for review instead of being passed.
+- This is not affiliated with or endorsed by the Cyber Security Agency of Singapore. Requirement
+  wording is paraphrased from the public Cyber Essentials document. Check the current CSA
+  publication before relying on it.
+
+## Sources
+
+- CSA, *Cyber Essentials* (2025 edition preview, March 2025):
+  <https://isomer-user-content.by.gov.sg/36/822679b6-320b-4dc2-8f07-3f694f9a53f7/20250307%20Cyber%20Essentials%20V202503.pdf>
+- CSA, Certification for the Cyber Essentials mark:
+  <https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/cyber-essentials/certification-for-the-cyber-essentials-mark/>

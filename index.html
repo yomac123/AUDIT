@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AuditPilot: Cyber Essentials audit assistant</title>
+  <meta name="description" content="AI-guided assessment and automated evidence verification for the CSA Cyber Essentials mark." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V9z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 15.5l2.5 2.5 4.5-5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">AuditPilot</span>
+      <span class="brand-tag">Cyber Essentials</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-route="home">Overview</a>
+      <a href="#/assistant" data-route="assistant">Guided assessment</a>
+      <a href="#/verify" data-route="verify">Evidence verification</a>
+      <a href="#/library" data-route="library">Evidence library</a>
+      <a href="#/report" data-route="report">Readiness report</a>
+    </nav>
+    <div class="topbar-right" id="topbar-right"></div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script src="assets/js/kb.js"></script>
+  <script src="assets/js/engine.js"></script>
+  <script src="assets/js/samples.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/views/home.js"></script>
+  <script src="assets/js/views/assistant.js"></script>
+  <script src="assets/js/views/verify.js"></script>
+  <script src="assets/js/views/library.js"></script>
+  <script src="assets/js/views/report.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

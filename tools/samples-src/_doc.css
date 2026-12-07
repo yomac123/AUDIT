@@ -1,0 +1,21 @@
+@page { size: A4; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; color: #1f2937; margin: 0; line-height: 1.45; }
+.lh { display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #1d4e89; padding-bottom: 8px; margin-bottom: 16px; }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .08em; color: #1d4e89; font-size: 12pt; }
+.logo i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #4fb3e8, #1d4e89); display: inline-block; }
+.lh small { color: #6b7280; font-size: 8.5pt; text-align: right; }
+h1 { font-size: 18pt; margin: 0 0 4px; color: #111827; }
+h2 { font-size: 12pt; margin: 18px 0 6px; color: #1d4e89; border-bottom: 1px solid #dbe3ee; padding-bottom: 3px; }
+.sub { color: #4b5563; margin: 0 0 12px; }
+.kv { margin: 0 0 4px; }
+.kv b { color: #111827; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.8pt; }
+th { background: #eef3f9; text-align: left; padding: 4px 8px; border: 1px solid #cfd9e6; font-weight: 700; }
+td { padding: 4px 8px; border: 1px solid #dde4ee; vertical-align: top; }
+td:first-child, th:first-child { white-space: nowrap; }
+.box { border: 1px solid #cfd9e6; background: #f7fafd; border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+.foot { margin-top: 22px; padding-top: 6px; border-top: 1px solid #e5e7eb; font-size: 7.5pt; color: #9ca3af; }
+.tag { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: #fde8e8; color: #b42318; }
+ul { margin: 4px 0 8px; padding-left: 18px; }
+li { margin: 2px 0; }

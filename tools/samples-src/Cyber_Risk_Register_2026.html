@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Cyber Risk Register 2026</title><link rel="stylesheet" href="_doc.css">
+<style>@page { size: A4 landscape; margin: 12mm; } table { font-size: 8pt; } td, th { padding: 3px 6px; }</style></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>Risk Committee<br>Confidential</small></div>
+<h1>Cyber Risk Register 2026</h1>
+<p class="sub">Owner: Head of IT Security · Approved by: CTO · Last reviewed: 25 Nov 2026 by the Risk Committee</p>
+
+<h2>Certification scope</h2>
+<p class="kv"><b>Statement of scope (Cyber Essentials):</b> Provision of retail mobile and broadband subscriber services, including customer support and billing operations, at HQ and two retail outlets.</p>
+<p class="kv"><b>Cybersecurity pillars:</b> classical cybersecurity, cloud security, AI security</p>
+<p class="kv"><b>Network boundary:</b> corporate LAN, retail outlet VPN, Microsoft 365 tenant</p>
+<p class="kv"><b>Self-assessment:</b> CSA Cyber Essentials self-assessment template completed on 20 Nov 2026</p>
+<p class="kv"><b>Third parties:</b> NDAs signed by all 8 contractors with access to subscriber data</p>
+<p class="kv"><b>Vendor security questionnaire:</b> 5 of 8 vendors assessed</p>
+
+<h2>Risks</h2>
+<table>
+<tr><th>ID</th><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Rating</th><th>Owner</th><th>Treatment</th><th>Status</th></tr>
+<tr><td>R-03</td><td>Phishing leads to credential theft</td><td>Likely</td><td>Major</td><td>High</td><td>Head of IT Security</td><td>MFA, awareness training, email filtering</td><td>Treat</td></tr>
+<tr><td>R-05</td><td>Ransomware encrypts file server and ERP</td><td>Possible</td><td>Severe</td><td>High</td><td>IT Operations Manager</td><td>Immutable offsite backups, EDR, patching</td><td>Treat</td></tr>
+<tr><td>R-07</td><td>Windows 10 kiosks past end of support (EOS)</td><td>Possible</td><td>Moderate</td><td>Medium</td><td>Retail Ops Manager</td><td>Risk accepted by CTO on 15 Nov 2026; isolated VLAN, application allow-listing, no email or browsing; replace by 31 Mar 2027</td><td>Accept</td></tr>
+<tr><td>R-09</td><td>Contractor access to subscriber data</td><td>Possible</td><td>Major</td><td>High</td><td>Customer Ops Manager</td><td>NDAs, least-privilege access, quarterly review</td><td>Treat</td></tr>
+<tr><td>R-11</td><td>Unknown security posture of vendors</td><td>Possible</td><td>Moderate</td><td>Medium</td><td>Procurement Manager</td><td>Vendor security questionnaire, contract clauses</td><td>Treat (in progress)</td></tr>
+<tr><td>R-14</td><td>Staff paste customer data into public AI tools</td><td>Possible</td><td>Major</td><td>High</td><td>Data Protection Officer</td><td>AI acceptable-use guideline (draft), DLP rules</td><td>Treat (in progress)</td></tr>
+</table>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>

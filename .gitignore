@@ -1,0 +1,14 @@
+# dependencies installed only to regenerate the samples
+node_modules/
+tools/package.json
+tools/package-lock.json
+
+# local tool settings
+.claude/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log

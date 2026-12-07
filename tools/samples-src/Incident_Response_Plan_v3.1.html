@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Incident Response Plan v3.1</title><link rel="stylesheet" href="_doc.css"></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>IT Security<br>Internal</small></div>
+<h1>Incident Response Plan</h1>
+<p class="sub">Cybersecurity and personal data incidents</p>
+
+<h2>Document control</h2>
+<table>
+<tr><th>Version</th><td>3.1</td><th>Owner</th><td>Head of IT Security</td></tr>
+<tr><th>Approved by</th><td>CEO</td><th>Last reviewed</th><td>12 Aug 2025</td></tr>
+<tr><th>Next review due</th><td>Aug 2026</td><th>Classification</th><td>Internal</td></tr>
+</table>
+
+<h2>1. Purpose and scope</h2>
+<p>This plan guides Harbourline Telecom in detecting, responding to and recovering from cybersecurity and personal data incidents affecting systems within the Cyber Essentials certification scope.</p>
+
+<h2>2. Roles and responsibilities</h2>
+<table>
+<tr><th>Role</th><th>Assigned to</th><th>Responsibilities</th></tr>
+<tr><td>Incident Manager</td><td>Head of IT Security</td><td>Leads the response, declares severity, coordinates teams</td></tr>
+<tr><td>Technical Lead</td><td>IT Operations Manager</td><td>Containment, eradication and recovery of systems</td></tr>
+<tr><td>Communications Lead</td><td>Corporate Communications</td><td>Internal updates, customer and media statements</td></tr>
+<tr><td>Data Protection Officer</td><td>DPO</td><td>Assesses personal data breaches and PDPC notification</td></tr>
+<tr><td>Executive Sponsor</td><td>CEO</td><td>Approves major decisions and external notifications</td></tr>
+</table>
+
+<h2>3. Severity levels</h2>
+<ul><li><b>Sev-1:</b> critical service outage or confirmed data breach</li><li><b>Sev-2:</b> contained compromise of a single system</li><li><b>Sev-3:</b> suspicious activity under investigation</li></ul>
+
+<h2>4. Response procedure</h2>
+<p>Detect and report → Triage → Contain → Eradicate → Recover → Post-incident review</p>
+
+<h2>5. Scenario playbooks</h2>
+<ul>
+<li><b>5.1 Ransomware:</b> isolate affected hosts, disable compromised accounts, preserve evidence, restore from immutable backups.</li>
+<li><b>5.2 Phishing and social engineering:</b> purge the message from mailboxes, reset credentials, check sign-in logs.</li>
+<li><b>5.3 Personal data breach:</b> contain, assess with the DPO whether the breach is notifiable, notify as below.</li>
+<li><b>5.4 DDoS on the customer portal:</b> engage the ISP scrubbing service, enable rate limiting, update customers.</li>
+<li><b>5.5 Cloud data exposure (Microsoft 365 / SharePoint):</b> revoke sharing links, review audit logs, raise a case with the cloud service provider.</li>
+</ul>
+
+<h2>6. Escalation and notification</h2>
+<ul>
+<li>Senior management: within 1 hour of a confirmed Sev-1 incident</li>
+<li>PDPC: within 3 calendar days of assessing that a data breach is notifiable</li>
+<li>Affected individuals: as required under the PDPA</li>
+<li>SingCERT (CSA): report significant cybersecurity incidents</li>
+<li>Customers and partners: via the Communications Lead after Executive Sponsor approval</li>
+</ul>
+
+<h2>7. Post-incident review</h2>
+<p>A post-incident review is held within 10 working days of closure. Lessons learnt are tracked to completion in the risk register.</p>
+
+<h2>8. Communication of this plan</h2>
+<p>The plan is published on the intranet and covered in onboarding. All staff were briefed through the 2026 security awareness module on reporting incidents.</p>
+
+<h2>Annex A: Contact list</h2>
+<table>
+<tr><th>Contact</th><th>Channel</th></tr>
+<tr><td>IT Security on-call</td><td>Hotline 6000 0000 (24x7)</td></tr>
+<tr><td>Corporate Communications</td><td>comms@harbourline.example</td></tr>
+<tr><td>Cloud service provider support</td><td>Severity A support case</td></tr>
+</table>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>
