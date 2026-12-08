@@ -21,6 +21,15 @@ Supporting pages:
 
 - **Evidence library** (`#/library`): for each domain, the evidence auditors typically accept, how to
   retrieve it (including PowerShell commands), what assessors check, and common rejections.
+- **Annex B guide** (`#/annexb`): a summary of Annex B of the Cyber Trust standard, made with Claude.
+  It covers:
+  - how compliance is decided;
+  - what each of the five tiers demands, as a list of must-haves;
+  - what each of the 22 domains asks at each tier, with a filter "show what is needed up to tier X";
+  - what changes when **operational technology (OT)** is in scope (see below);
+  - cloud and AI security in brief.
+
+  `#/annexb/ot` links straight to the OT section.
 - **Readiness report** (`#/report`): verdict, certification blockers, recommendations, and the evidence index.
   Under a Cyber Trust target it adds a tier scorecard (Yes / No / N/A / open per tier against the
   §4.9.3 rule) and the statement list. You can print it or export it as JSON.
@@ -52,7 +61,31 @@ the assistant's flow and the report verdict) follows the target.
   recommendations become mandatory.
 - The site shows 9 / 12 / 18 areas for the three tiers, because risk management (B.3) and
   the regulatory part of B.5 are shown together.
-- Performer (21 domains) and Advocate (22 domains) are listed but not modelled.
+- Performer (21 domains) and Advocate (22 domains) are summarised in the Annex B guide but not assessed.
+
+## Operational technology (OT)
+
+Under Cyber Trust, OT security is a separate pillar that an organisation names in its scope
+statement (§4.3.3), alongside classical cybersecurity, cloud and AI. Annex B then adds an
+OT-specific version of 59 statements (4 / 5 / 16 / 21 / 13 across the five tiers); everywhere
+else the classical statement applies unchanged.
+
+The Annex B guide sets out the differences:
+
+- the priority order (safety and availability first, confidentiality last);
+- eight recurring themes, such as compensating controls for systems that can't be patched,
+  passive testing in maintenance windows, IT/OT segmentation and manual backups;
+- a per-domain table of what changes;
+- the ten OT risk scenarios in CSA's template.
+
+Turn on **Operational technology (OT)** in the organisation profile, during the assistant's
+scope questions, or from the Annex B page. Then, at a Cyber Trust target:
+
+- the assistant adds the OT version to the 25 affected statements from Supporter to Promoter;
+- the evidence library and the context panel show the same notes;
+- the report lists OT as an in-scope pillar.
+
+Scoring doesn't change: the classical statements still decide the tier.
 
 ## Run it
 
@@ -81,12 +114,14 @@ assets/js/kb.js            knowledge base: 9 domains, 61 requirements mapped to 
                            evidence library, retrieval steps, audit tips
 assets/js/kb-trust.js      Cyber Trust targets, 9 extra domains, 59 statements, composite
                            mapping to the CE sections, library additions
+assets/js/kb-annexb.js     Annex B summary: 22 domains x 5 tiers (counts and paraphrased
+                           must-haves), OT / cloud / AI counts, OT themes, risks and notes
 assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
                            checks per document type, cross-document checks
 assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
 assets/js/ui.js            shared UI helpers (icons, pills, bars, modal, toast)
 assets/js/samples.js       generated: sample manifest + cached text (offline fallback)
-assets/js/views/*.js       home, assistant, verify, library, report
+assets/js/views/*.js       home, assistant, verify, library, annexb, report
 samples/                   generated fictional evidence (PDF + PNG)
 tools/samples-src/         HTML sources of the sample evidence
 tools/build-samples.mjs    renders the samples with headless Edge/Chrome
@@ -131,7 +166,11 @@ the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
   The verification rules would stay deterministic, so every result can be traced to a source line.
 - Field extraction is tuned to common report layouts, including the samples. Unfamiliar layouts may
   only be partly understood. Those requirements are flagged for review instead of being passed.
-- Only Supporter, Practitioner and Promoter are modelled; Performer and Advocate are not.
+- Only Supporter, Practitioner and Promoter are assessed. Performer and Advocate appear in the
+  Annex B guide only.
+- The Annex B guide is a paraphrased summary produced with Claude from the standard. The
+  statement counts come from the standard; the wording is ours. Cloud and AI are summarised
+  but are not added to the assessment.
 - This is not affiliated with or endorsed by the Cyber Security Agency of Singapore. Requirement
   wording is paraphrased from the public Cyber Essentials and Cyber Trust documents. Check the
   current CSA publications before relying on them.

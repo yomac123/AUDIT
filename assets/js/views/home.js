@@ -223,6 +223,7 @@ Views.profileModal = function () {
         ${tog('pd', 'Substantive personal data', 'A breach could be of significant scale')}
         ${tog('ai', 'AI tools in use', 'Staff use public or enterprise AI services')}
         ${tog('dev', 'Develops software or websites', 'In-house code, scripts or integrations (Cyber Trust Promoter)')}
+        ${tog('ot', 'Operational technology (OT)', 'Control systems, PLCs, building automation: adds OT-specific guidance (Cyber Trust)')}
       </fieldset>
       <label>Audit reference date <small class="muted">(used for recency checks)</small><input type="date" name="refDate" value="${esc(p.refDate)}"></label>
       <div class="modal-actions">
@@ -235,7 +236,7 @@ Views.profileModal = function () {
       e.preventDefault();
       const f = new FormData(e.target);
       Store.setProfile({ org: f.get('org').trim() || p.org, sector: f.get('sector'), size: f.get('size'), refDate: f.get('refDate') || p.refDate,
-        cloud: !!f.get('cloud'), byod: !!f.get('byod'), pd: !!f.get('pd'), ai: !!f.get('ai'), dev: !!f.get('dev'), target: f.get('target') || 'ce' });
+        cloud: !!f.get('cloud'), byod: !!f.get('byod'), pd: !!f.get('pd'), ai: !!f.get('ai'), dev: !!f.get('dev'), ot: !!f.get('ot'), target: f.get('target') || 'ce' });
       close(); UI.toast('Profile saved: applicable requirements updated');
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     };

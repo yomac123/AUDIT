@@ -1,8 +1,9 @@
 /* Router + top bar */
 (function () {
   const { icon, esc } = UI;
-  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, report: Views.report };
+  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, annexb: Views.annexb, report: Views.report };
   let current = null, cleanup = null;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   function route() {
     const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');

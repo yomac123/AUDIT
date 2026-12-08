@@ -157,6 +157,8 @@ Views.assistant = (function () {
   }
   const evAt = id => Store.checksFor(id).reduce((m, c) => Math.max(m, c.at || 0), 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // OT-specific version of a Cyber Trust statement, when OT is in scope
+  const otOn = r => !!(r && r.ot && Store.profile.ot && Store.isTrust());
   // lower-case the first letter for use mid-sentence, but keep a leading acronym (IT, MFA, AI)
   const lc1 = s => /^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -295,6 +297,7 @@ Views.assistant = (function () {
     let q = req.ask;
     if (unk.length) q = `The evidence on file didn’t settle this one (${lc1(unk[0].msg.replace(/\.$/, ''))}). ${q}`;
     else if (a && a.status === 'pending') q = `Earlier you said evidence would follow. ${q}`;
+    if (otOn(req)) q += `\n\n**For your OT environment:** ${req.ot}`;
     await say(q);
     // Cyber Trust lets a statement be "Not applicable" with a justification (validated by the certification body).
     // Supporter needs 100% "Yes", so the option is offered from Practitioner.
@@ -468,8 +471,9 @@ Views.assistant = (function () {
     await say(`I have **${p.org}** set as the organisation (a fictional demo telco). Is that right? You can also type your organisation’s name.`);
     let r = await ask({ options: [{ id: 'demo', label: 'Use the demo profile (fast)' }, { id: 'yes', label: 'Yes, answer the scope questions' }], allowText: true });
     if (r.id === 'demo') {
-      Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true, target: T.id }));
-      await say(`Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**${T.rank === 3 ? ', develops software **yes**' : ''}.`);
+      // keep an OT choice made earlier (Annex B guide or profile)
+      Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true, target: T.id, ot: !!p.ot }));
+      await say(`Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**${T.rank === 3 ? ', develops software **yes**' : ''}${T.rank && p.ot ? ', operational technology (OT) **yes**' : ''}.`);
     } else {
       if (r.text && !intentOf(r.text)) { Store.setProfile({ org: r.text, sector: '' }); await say(`Thanks, I’ll use **${r.text}**.`); }
       const yn = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
@@ -481,6 +485,8 @@ Views.assistant = (function () {
       ];
       // Promoter's secure development domain applies only to organisations that build software
       if (T.rank >= 3) qs.push(['dev', 'Do you develop any software, websites, scripts or integrations in-house or through contractors?']);
+      // OT security is a Cyber Trust pillar (Cyber Essentials covers IT only)
+      if (T.rank) qs.push(['ot', 'Do you run operational technology (OT), such as industrial control systems, PLCs, SCADA or building automation, that should be in the scope of certification?']);
       const upd = {};
       for (const [k, q] of qs) {
         await say(q);
@@ -496,7 +502,11 @@ Views.assistant = (function () {
     const what = trust()
       ? `For **Cyber Trust ${T.tier}**, **${app.length}** checklist items apply across ${doms().length} areas: ${mand} mandatory${app.length - mand ? ` and ${app.length - mand} recommended` : ''}. They answer **${Store.tierVerdict(T.id).n} preparedness statements**. ${T.rule}`
       : `Based on that, **${app.length} of ${inT.length}** requirements apply: ${mand} mandatory and ${app.length - mand} recommended.`;
-    await say(`${what}${na.length ? ` I’ll skip ${na.map(x => x.id).join(', ')} because they don’t match your scope.` : ''} Operational technology (OT) is outside this prototype’s scope.\n\nWe’ll go domain by domain. You can answer in your own words, attach evidence at any point, or jump between domains on the left.`);
+    const otN = Store.applicableReqs().filter(x => x.ot).length;
+    const otLine = Store.profile.ot
+      ? (trust() ? ` **OT security is in scope**: for ${plural(otN, 'statement')} I’ll also give the OT-specific version from Annex B.` : ' OT security is assessed under the Cyber Trust mark only; Cyber Essentials covers IT.')
+      : '';
+    await say(`${what}${na.length ? ` I’ll skip ${na.map(x => x.id).join(', ')} because they don’t match your scope.` : ''}${otLine}\n\nWe’ll go domain by domain. You can answer in your own words, attach evidence at any point, or jump between domains on the left.`);
     r = await ask({ options: [{ id: 'go', label: 'Let’s start', icon: 'arrow' }] });
   }
 
@@ -639,7 +649,7 @@ Views.assistant = (function () {
         const mand = app.filter(Store.mandatory).length;
         const na = KB.requirements.filter(r => KB.inTarget(r, p)).length - app.length;
         body = `<div class="sum-card"><div class="sum-h">${icon('building')}<b>${esc(p.org)}</b>${T.rank ? UI.tierTag(T.id) : '<span class="lvl ce">CE</span>'}</div>
-          <div class="scope-fs"><span class="scope-f on">${icon('award')}${esc(T.name)}</span>${f('cloud', 'Cloud')}${f('byod', 'BYOD')}${f('pd', 'Substantive personal data')}${f('ai', 'AI tools')}${T.rank >= 3 ? f('dev', 'Develops software') : ''}</div>
+          <div class="scope-fs"><span class="scope-f on">${icon('award')}${esc(T.name)}</span>${f('cloud', 'Cloud')}${f('byod', 'BYOD')}${f('pd', 'Substantive personal data')}${f('ai', 'AI tools')}${T.rank >= 3 ? f('dev', 'Develops software') : ''}${T.rank ? f('ot', 'OT') : ''}</div>
           <div class="scope-n"><div><b>${app.length}</b><small>apply</small></div><div><b>${mand}</b><small>mandatory</small></div><div><b>${app.length - mand}</b><small>recommended</small></div>${T.rank ? `<div><b>${Store.tierVerdict(T.id).n}</b><small>statements</small></div>` : `<div><b>${na}</b><small>not applicable</small></div>`}</div></div>`; break;
       }
       case 'final': {
@@ -742,7 +752,7 @@ Views.assistant = (function () {
       el.innerHTML = `<div class="ctx-sec"><div class="ctx-dom">${icon(d.icon)} ${esc(d.name)}</div>
           <div class="req-card-top"><span class="req-id">${r.id}</span><span class="clause">${esc(r.clause)}</span>${UI.levelTag(r)}</div>
           <h3>${esc(r.title)}</h3>${UI.statusPill(Store.status(r.id))}</div>
-        <div class="ctx-sec"><h4>In plain language</h4><p>${esc(r.explain)}</p></div>
+        <div class="ctx-sec"><h4>In plain language</h4><p>${esc(r.explain)}</p>${otOn(r) ? `<div class="ot-note">${icon('cpu')}<span><b>For OT:</b> ${esc(r.ot)}</span></div>` : ''}</div>
         <div class="ctx-sec"><h4>Evidence auditors accept</h4><ul class="dots">${r.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>
         ${tip ? `<div class="ctx-sec"><h4>How to retrieve it</h4><p class="small"><b>${esc(tip.name)}</b></p>${tip.retrieve.slice(0, 2).map(s => `<div class="howto"><b>${esc(s.p)}</b><span>${esc(s.s)}</span>${s.c ? `<code class="cmd">${esc(s.c)}</code>` : ''}</div>`).join('')}<a class="small" href="#/library/${r.d}">Full evidence library ${icon('arrow')}</a></div>` : ''}
         <div class="ctx-sec"><h4>On file</h4>${ev.length ? UI.checksList(ev, { showDoc: true }) : '<p class="muted small">No evidence yet.</p>'}
@@ -755,7 +765,7 @@ Views.assistant = (function () {
     } else if (c.type === 'scope') {
       el.innerHTML = `<div class="ctx-sec"><h3>${icon('building')} Scoping</h3><p>The target decides which standard and tier you’re assessed against. The scope questions then decide which clauses apply: cloud, BYOD, personal data and AI each switch on extra requirements, as in Annex A of the Cyber Essentials standard.</p></div>
         <div class="ctx-sec"><h4>Certification targets</h4><ul class="dots">${KB.targets.map(t => `<li><b>${esc(t.name)}</b> (${t.domains} domains): ${esc(t.rule)}</li>`).join('')}</ul></div>
-        <div class="ctx-sec"><h4>What changes with scope</h4><ul class="dots"><li><b>Cloud:</b> cloud assets in the inventory, SaaS backups, cloud incident scenarios</li><li><b>BYOD:</b> protecting company data on personal devices, mobile anti-malware${Store.target().rank >= 3 ? ', and the Promoter BYOD policy' : ''}</li><li><b>Personal data:</b> data flow diagram, encryption at rest and in transit</li><li><b>AI:</b> AI hygiene guidance and AI incident scenarios</li>${Store.target().rank >= 3 ? '<li><b>Software development:</b> the Promoter secure development standard (B.14)</li>' : ''}</ul></div>`;
+        <div class="ctx-sec"><h4>What changes with scope</h4><ul class="dots"><li><b>Cloud:</b> cloud assets in the inventory, SaaS backups, cloud incident scenarios</li><li><b>BYOD:</b> protecting company data on personal devices, mobile anti-malware${Store.target().rank >= 3 ? ', and the Promoter BYOD policy' : ''}</li><li><b>Personal data:</b> data flow diagram, encryption at rest and in transit</li><li><b>AI:</b> AI hygiene guidance and AI incident scenarios</li>${Store.target().rank >= 3 ? '<li><b>Software development:</b> the Promoter secure development standard (B.14)</li>' : ''}${Store.target().rank ? '<li><b>Operational technology (OT):</b> adds the OT-specific version of the statements, e.g. safety first, passive scanning, IT/OT separation. <a href="#/annexb/ot">What changes for OT</a></li>' : ''}</ul></div>`;
     } else {
       el.innerHTML = `<div class="ctx-sec"><h3>${icon('spark')} How this works</h3><p>The assistant goes through the ${doms().length} audit domains of your target (${esc(Store.target().name)}). For each requirement it explains what’s needed, asks whether it’s in place, requests evidence and verifies uploads automatically.</p></div>
         <div class="ctx-sec"><h4>Tips</h4><ul class="dots"><li>Use the <b>sample evidence</b> buttons to see verification without your own files.</li><li>Drag PDFs or screenshots onto the chat at any time.</li><li>Type <b>status</b> for progress, or <b>help</b>.</li><li>Context for the current requirement appears in this panel.</li></ul></div>`;

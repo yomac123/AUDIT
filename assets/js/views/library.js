@@ -12,6 +12,9 @@ Views.library = function (app, args) {
     const WHEN = { cloud: 'If cloud', byod: 'If BYOD', pd: 'If substantive personal data', ai: 'If AI tools', dev: 'If developing software' };
     const scope = r => [r.tier ? KB.TIER_NAME[r.tier] + ' and above' : r.ceOnly ? 'Cyber Essentials only' : '', r.when ? WHEN[r.when] : ''].filter(Boolean).join(' · ') || 'Always';
     const stmts = KB.trust.filter(x => x.d === d.id);
+    // OT-specific version of a statement (Annex B), shown when OT is in scope under a Cyber Trust target
+    const otOn = Store.isTrust() && prof.ot;
+    const otNote = r => otOn && r && r.ot ? `<div class="ot-note">${icon('cpu')}<span><b>For OT:</b> ${esc(r.ot)}</span></div>` : '';
     const ANS = { yes: 'Yes', no: 'No', na: 'N/A', open: 'Open' };
     const stmtRow = x => {
       const on = Store.isTrust() && KB.RANK[x.tier] <= Store.target().rank, r = on ? Store.stmtResult(x) : null;
@@ -23,12 +26,13 @@ Views.library = function (app, args) {
     return `
       <div class="lib-head"><div class="dom-ic lg">${icon(d.icon)}</div><div><span class="kicker">${esc(d.tier ? d.ct : d.ce + ' · Cyber Trust ' + d.ct)}</span><h2>${esc(d.name)} ${d.tier ? UI.tierTag(d.tier, 'Assessed from Cyber Trust ' + KB.TIER_NAME[d.tier]) : ''}</h2><p>${esc(d.summary)}</p></div></div>
       ${offNote}
+      ${otOn && reqs.some(r => r.ot) ? `<div class="note-bar">${icon('cpu')}<span>OT is in your scope, so the OT-specific version from Annex B is shown under the statements it changes. <a href="#/annexb/ot">What changes for OT</a></span></div>` : ''}
       <div class="why"><b>${icon('info')} Why auditors care</b><p>${esc(d.why)}</p></div>
       <h3 class="lib-h3">Requirements</h3>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>ID</th><th>Clause</th><th>Type</th><th>Requirement</th><th>Scope</th><th>Status</th></tr></thead>
         <tbody>${reqs.map(r => `<tr class="${Store.applicable(r) ? '' : 'dim'}"><td><span class="req-id">${r.id}</span></td><td class="nowrap">${esc(r.clause)}</td><td>${UI.levelTag(r)}</td>
-          <td><b>${esc(r.title)}</b><div class="muted small">${esc(r.evidence.join(' · '))}</div></td>
+          <td><b>${esc(r.title)}</b><div class="muted small">${esc(r.evidence.join(' · '))}</div>${otNote(r)}</td>
           <td class="small">${esc(scope(r))}</td>
           <td>${inT(r) ? UI.statusPill(Store.status(r.id), true) : '<span class="muted small">Not in target</span>'}</td></tr>`).join('')}</tbody></table></div>
       ${stmts.length ? `<h3 class="lib-h3">Cyber Trust preparedness statements</h3>
