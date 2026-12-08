@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AuditPilot: Cyber Essentials audit assistant</title>
-  <meta name="description" content="AI-guided assessment and automated evidence verification for the CSA Cyber Essentials mark." />
+  <title>AuditPilot: Cyber Essentials and Cyber Trust audit assistant</title>
+  <meta name="description" content="AI-guided assessment and automated evidence verification for the CSA Cyber Essentials mark and the Cyber Trust mark (Supporter, Practitioner and Promoter tiers)." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V9z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 15.5l2.5 2.5 4.5-5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
     <a class="brand" href="#/">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">AuditPilot</span>
-      <span class="brand-tag">Cyber Essentials</span>
+      <span class="brand-tag" id="brand-tag">Cyber Essentials</span>
     </a>
     <nav class="nav" id="nav">
       <a href="#/" data-route="home">Overview</a>
@@ -34,6 +34,7 @@
   <div id="modal-root"></div>
 
   <script src="assets/js/kb.js"></script>
+  <script src="assets/js/kb-trust.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/samples.js"></script>
   <script src="assets/js/store.js"></script>

@@ -8,6 +8,8 @@ Views.verify = (function () {
   let root = null;
   const $ = s => root && root.querySelector(s);
   const samples = () => window.SAMPLES || [];
+  // is a sample's evidence type part of the selected target? (Cyber Trust tier types need that tier)
+  const inTarget = s => { const t = Engine.TYPES[s.docType]; return !t.tier || (Store.isTrust() && KB.RANK[t.tier] <= Store.target().rank); };
   const STAGES = [['read', 'Read file', 'upload'], ['extract', 'Extract text', 'file'], ['classify', 'Classify document', 'layers'], ['fields', 'Extract fields', 'search'], ['evaluate', 'Evaluate checks', 'shield']];
 
   async function sampleFile(s) {
@@ -52,9 +54,10 @@ Views.verify = (function () {
     return samples().map((s, i) => {
       const d = UI.domain(s.domain);
       const done = Store.state.docs.some(x => x.name === s.name);
-      return `<div class="smp${done ? ' done' : ''}">
+      const tier = Engine.TYPES[s.docType].tier, off = tier && !inTarget(s);
+      return `<div class="smp${done ? ' done' : ''}${off ? ' off' : ''}">
         <div class="smp-ic ${s.kind}">${icon(s.kind === 'image' ? 'image' : 'file')}<span>${s.kind === 'image' ? 'PNG' : 'PDF'}</span></div>
-        <div class="smp-b"><b title="${esc(s.name)}">${esc(s.title)}</b><small>${icon(d.icon)} ${esc(d.name)}</small></div>
+        <div class="smp-b"><b title="${esc(s.name)}">${esc(s.title)}</b><small>${icon(d.icon)} ${esc(d.name)}${tier ? ' ' + UI.tierTag(tier, off ? 'Cyber Trust ' + KB.TIER_NAME[tier] + ' evidence: outside your current target, so its checks are switched off' : null) : ''}</small></div>
         <div class="smp-a"><a class="icon-btn sm" href="${esc(s.file)}" target="_blank" rel="noopener" title="Open the sample file">${icon('eye')}</a>
         <button class="btn sm ${done ? 'ghost' : 'primary'}" data-s="${i}">${done ? 'Re-run' : 'Verify'}</button></div></div>`;
     }).join('');
@@ -101,11 +104,12 @@ Views.verify = (function () {
     return `<div class="scores" aria-label="Classification scores">${top.map(([k, v]) => `<div class="sc-row${k === d.typeId ? ' best' : ''}"><span>${esc(Engine.TYPES[k].name)}</span><span class="sc-bar"><i style="width:${Math.round((v / max) * 100)}%" data-tip="Keyword evidence score: ${v}"></i></span><b>${v}</b></div>`).join('')}</div>`;
   }
 
+  const offTarget = d => d.typeId && Engine.TYPES[d.typeId].tier && !d.checks.length && !inTarget({ docType: d.typeId });
   function detail(d) {
     const byReq = {};
     for (const c of d.checks) (byReq[c.req] = byReq[c.req] || []).push(c);
     const issues = d.checks.filter(c => c.r !== 'pass');
-    const typeOpts = `<option value="">Unrecognised</option>` + Object.entries(Engine.TYPES).map(([k, t]) => `<option value="${k}" ${k === d.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
+    const typeOpts = `<option value="">Unrecognised</option>` + Object.entries(Engine.TYPES).map(([k, t]) => `<option value="${k}" ${k === d.typeId ? 'selected' : ''}>${esc(t.name)}${t.tier ? ' (Cyber Trust ' + KB.TIER_NAME[t.tier] + ')' : ''}</option>`).join('');
     return `<div class="card doc">
       <div class="doc-head">
         ${d.thumb ? `<button class="doc-thumb" id="zoom" title="Enlarge"><img src="${d.thumb}" alt="Preview of ${esc(d.name)}"></button>` : `<div class="doc-thumb ph">${icon(d.kind === 'image' ? 'image' : 'file')}</div>`}
@@ -128,7 +132,8 @@ Views.verify = (function () {
         <div><h4>${icon('alert')} What’s missing</h4>
           ${issues.length ? `<ul class="missing">${issues.map(c => { const r = Store.reqById[c.req]; return `<li>${UI.resultIcon(c.r)}<div><b>${c.req} · ${esc(c.label)}</b><p>${esc(c.msg)}</p>${r ? `<p class="fix"><b>Fix:</b> ${esc(r.fix)}</p>` : ''}</div></li>`; }).join('')}</ul>
             <a class="btn sm primary" href="#/assistant/resolve/${d.id}">${icon('chat')} Resolve with the assistant</a>`
-            : !d.typeId ? `<p class="muted small">This file wasn’t recognised as one of the nine evidence types, so nothing could be verified. If you know what it is, choose its type under <b>Detected type</b>. Otherwise attach it to a requirement in the guided assessment, where it’s kept for assessor review.</p>`
+            : offTarget(d) ? `<p class="muted small">${icon('info')} This is <b>Cyber Trust ${KB.TIER_NAME[Engine.TYPES[d.typeId].tier]}</b> evidence. Your target is ${esc(Store.target().name)}, so its checks are switched off. Set the target to ${KB.TIER_NAME[Engine.TYPES[d.typeId].tier]} or above on the Overview page (or in the organisation profile) to verify it.</p>`
+            : !d.typeId ? `<p class="muted small">This file wasn’t recognised as one of the ${Object.keys(Engine.TYPES).length} evidence types, so nothing could be verified. If you know what it is, choose its type under <b>Detected type</b>. Otherwise attach it to a requirement in the guided assessment, where it’s kept for assessor review.</p>`
             : `<p class="allgood">${icon('check')} Nothing missing: every check on this document passed.</p>`}</div>
       </div>`}
     </div>`;
@@ -147,7 +152,7 @@ Views.verify = (function () {
       <ol class="how">${STAGES.map(s => `<li><span class="st-ic">${icon(s[2])}</span><div><b>${s[1]}</b><small>${{
         read: 'PDFs, screenshots (PNG/JPG) and text/CSV exports are accepted. Files never leave your browser.',
         extract: 'PDF text layers are read with pdf.js; screenshots go through Tesseract OCR running in the browser.',
-        classify: 'Keyword signals score the text against 9 evidence types, e.g. backup report or MFA report.',
+        classify: `Keyword signals score the text against ${Object.keys(Engine.TYPES).length} evidence types, e.g. backup report, MFA report or network security review.`,
         fields: 'Type-specific extractors pull dates, percentages, counts and settings, keeping the source line for each value.',
         evaluate: 'Values are tested against the clause thresholds and recency rules, then mapped to requirement statuses.' }[s[0]]}</small></div></li>`).join('')}</ol>
       <p class="muted small">Tip: run all the samples to see cross-document checks, e.g. asset register vs. anti-malware coverage.</p></div>`;
@@ -175,15 +180,15 @@ Views.verify = (function () {
     app.innerHTML = `<div class="wrap page">
       <div class="page-head">
         <div><span class="kicker">${icon('search')} Feature 2</span><h1>Automated evidence verification</h1>
-        <p class="muted">Upload audit evidence. The engine extracts the facts, evaluates them against the Cyber Essentials clauses and fills in the requirements it can.</p></div>
+        <p class="muted">Upload audit evidence. The engine extracts the facts, evaluates them against the ${Store.isTrust() ? 'Cyber Trust ' + esc(Store.target().tier) + ' statements' : 'Cyber Essentials clauses'} and fills in the requirements it can.</p></div>
         <div class="ref-chip">${icon('building')}<div><b>${esc(p.org)}</b><small>Audit reference date ${Engine.fmtDate(new Date(p.refDate + 'T00:00:00Z'))}</small></div></div>
       </div>
       <div class="verify-grid">
         <div class="vcol">
           <label class="dropzone" id="dz"><input type="file" id="vf" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv" hidden>
             <div class="dz-ic">${icon('upload')}</div><b>Drop PDFs or screenshots here</b><span>or <u>browse files</u> · PDF, PNG, JPG, TXT, CSV</span></label>
-          <div class="card"><div class="card-h"><h3>${icon('file')} Sample evidence</h3><button class="btn sm ghost" id="run-all">Run all ${samples().length}</button></div>
-            <p class="muted small pad">Fictional evidence for the demo organisation, one per domain, with deliberate gaps. PDFs are read from their text layer; PNGs are screenshots read by OCR.</p>
+          <div class="card"><div class="card-h"><h3>${icon('file')} Sample evidence</h3><button class="btn sm ghost" id="run-all">Run all ${samples().filter(inTarget).length}</button></div>
+            <p class="muted small pad">Fictional evidence for the demo organisation, one per evidence type, with deliberate gaps. PDFs are read from their text layer; PNGs are screenshots read by OCR.${samples().some(x => !inTarget(x)) ? ' Samples tagged with a higher Cyber Trust tier than your target are skipped by “Run all”.' : ''}</p>
             <div class="smp-list" id="samples"></div></div>
           <div class="card" id="register"></div>
         </div>
@@ -197,7 +202,7 @@ Views.verify = (function () {
     ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
     dz.addEventListener('drop', e => enqueue([...e.dataTransfer.files].map(f => ({ file: f }))));
     $('#run-all').onclick = () => {
-      const todo = samples().filter(s => !Store.state.docs.some(d => d.name === s.name) && !V.queue.some(j => j.sample === s) && !(V.live && V.live.name === s.name));
+      const todo = samples().filter(inTarget).filter(s => !Store.state.docs.some(d => d.name === s.name) && !V.queue.some(j => j.sample === s) && !(V.live && V.live.name === s.name));
       if (!todo.length) { UI.toast('Every sample is already verified or queued. Use Re-run to check one again.'); return; }
       enqueue(todo.map(s => ({ sample: s })));
     };

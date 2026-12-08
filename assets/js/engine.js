@@ -37,7 +37,7 @@ window.Engine = (function () {
       // group text items by baseline into lines
       const rows = [];
       for (const it of tc.items) {
-        if (!it.str) continue;
+        if (!it.str || !it.str.trim()) continue;   // whitespace items can span the gap between table cells
         const y = Math.round(it.transform[5]);
         let row = rows.find(r => Math.abs(r.y - y) <= 2);
         if (!row) { row = { y, items: [] }; rows.push(row); }
@@ -892,6 +892,519 @@ window.Engine = (function () {
     },
   };
 
+  /* ============== Cyber Trust mark (Supporter → Promoter) ============== */
+  // Extra fields and checks for the tier statements. Fields marked ct:true are shown
+  // only when a Cyber Trust tier is selected; checks run only when their statement
+  // applies (see evaluate). A check that returns null has nothing to report.
+  const tierRef = id => { const r = KB.requirements.find(x => x.id === id); return r ? `${KB.TIER_NAME[r.tier]}, ${r.clause}` : id; };
+  const ctf = (f, k, label, snip, extra) => f.add(k, label, snip ? 'Found' : 'Not found', snip, Object.assign({ ok: !!snip, ct: true }, extra || {}));
+  const ask2 = (q, yes, no, req) => ({ q, options: [{ label: 'Yes, I’ll upload it', status: 'pending', note: yes }, { label: 'No, not yet', status: 'gap', note: `${no} (${tierRef(req)}).` }] });
+  function extend(typeId, extra, checks) {
+    const t = TYPES[typeId], base = t.extract;
+    t.extract = doc => { const f = F(); base(doc).forEach(x => f.list.push(x)); extra(doc, f); return f.list; };
+    t.checks.push(...checks);
+  }
+
+  extend('training_report', (doc, f) => {
+    ctf(f, 'dept', 'Completion tracked by department', line(doc, /(by department|per department|by business unit)/i));
+    ctf(f, 'quiz', 'End-of-course assessment', line(doc, /(quiz|pass mark|passing score|assessment score|end-of-course assessment)/i));
+  }, [
+    { key: 'CT-7.3/metrics', req: 'CT-7.3', label: 'Completion tracked with metrics', run(F) {
+      const r = F.get('ratio'), rate = F.get('rate');
+      if (!r && !rate) return null;   // TA-1 already asks for the completion figure
+      return P('pass', `Completion is measured (${r ? r.value + ' employees' : 'completion rate ' + rate.value})${F.get('dept').ok ? ' and broken down by department' : ''}.`);
+    } },
+    { key: 'CT-7.4/assess', req: 'CT-7.4', label: 'End-of-course assessment with a pass mark', run(F) {
+      if (F.get('quiz').ok) return P('pass', 'Employees are assessed at the end of the course.');
+      return P('unknown', 'The report shows completion, but no end-of-course assessment or pass mark.', {
+        q: 'Does the training end with a quiz or assessment that employees must pass?',
+        options: [{ label: 'Yes, there’s a pass mark', status: 'pending', note: 'Assessment results or the LMS pass-mark setting to be uploaded.' },
+                  { label: 'No assessment yet', status: 'gap', note: `Add an end-of-course quiz with a pass mark and retakes (${tierRef('CT-7.4')}).` }] });
+    } },
+  ]);
+
+  extend('backup_report', (doc, f) => {
+    ctf(f, 'product', 'Dedicated backup solution', line(doc, /(backup server|backup software|backup appliance|veeam|acronis|commvault|veritas|rubrik|cohesity|synology|azure backup|aws backup)/i));
+  }, [
+    { key: 'CT-10.3/auto', req: 'CT-10.3', label: 'Backups run automatically', run(F) {
+      const s = F.get('schedule');
+      if (s.ok && s.auto) return P('pass', `Backups run as automated, scheduled jobs (${s.value}).`);
+      if (s.ok) return P('warn', `A ${s.value} schedule is listed, but the report doesn’t say the jobs run automatically.`);
+      return P('unknown', 'No backup schedule was found, so it isn’t clear the backups are automated.');
+    } },
+    { key: 'CT-10.5/product', req: 'CT-10.5', label: 'Recognised backup technology', run(F) {
+      return F.get('product').ok ? P('pass', 'The report comes from a dedicated backup solution with encryption and job reporting.') : null;
+    } },
+  ]);
+
+  extend('config_report', (doc, f) => {
+    ctf(f, 'rings', 'Updates tested before broad release', line(doc, /(pilot ring|test ring|update rings?|staged rollout|\bpilot\b)/i));
+  }, [
+    { key: 'CT-12.3/monitor', req: 'CT-12.3', label: 'Installed updates monitored', run(F) {
+      const p = F.get('patch'), od = F.get('overdue');
+      if (!p) return null;
+      return P('pass', `Update status is monitored: ${p.value} patch compliance${od && od.n != null ? `, with ${od.n} devices flagged for overdue critical updates` : ''}.`);
+    } },
+    { key: 'CT-12.6/rings', req: 'CT-12.6', label: 'Updates tested before broad release', run(F) {
+      return F.get('rings').ok ? P('pass', 'Updates go to a pilot ring before the broad ring.') : null;
+    } },
+  ]);
+
+  extend('av_console', (doc, f) => {
+    ctf(f, 'email', 'Email protection / DMARC', line(doc, /(dmarc|email protection|email filtering|anti-?phishing|safe attachments|mail filter)/i));
+    ctf(f, 'web', 'Web filtering', line(doc, /(web filter|web protection|url filter|dns filter|smartscreen|web content filtering)/i));
+  }, [
+    { key: 'CT-13.3/email', req: 'CT-13.3', label: 'Real-time detection and email protection', run(F) {
+      const rt = F.get('rt'), em = F.get('email');
+      if (rt.on && em.ok) return P('pass', 'Real-time protection is on and email protection is configured.');
+      if (!rt.on) return P('fail', 'Real-time protection isn’t shown as on.');
+      return P('warn', 'Real-time protection is on, but nothing shows email protection (filtering or DMARC).', {
+        q: 'The console shows real-time protection, but no email protection. How is email protected?',
+        options: [{ label: 'Filtering and DMARC in place', status: 'pending', note: 'Email filtering settings and the DMARC record to be uploaded.' },
+                  { label: 'Filtering, but no DMARC', status: 'partial', note: 'Publish a DMARC record (with SPF and DKIM) for the company domain.' },
+                  { label: 'No email protection', status: 'gap', note: `Turn on email filtering and publish SPF, DKIM and DMARC (${tierRef('CT-13.3')}).` }] });
+    } },
+    { key: 'CT-13.4/web', req: 'CT-13.4', label: 'Web filtering', run(F) {
+      if (F.get('web').ok) return P('pass', 'Web filtering is turned on.');
+      return P('unknown', 'This console doesn’t show web filtering.', ask2('Do you block malicious websites with web filtering (firewall, DNS filter or the endpoint agent)?',
+        'Web filtering configuration to be uploaded.', 'Turn on web filtering for malicious and phishing categories', 'CT-13.4'));
+    } },
+  ]);
+
+  extend('identity_console', (doc, f) => {
+    ctf(f, 'roles', 'Role matrix review', line(doc, /(role matrix|role review|rbac review|role-based access review)/i));
+    ctf(f, 'signoff', 'Access review signed off', line(doc, /(signed off|sign-off)/i));
+  }, [
+    { key: 'CT-15.3/roles', req: 'CT-15.3', label: 'Role matrix reviewed annually', run(F) {
+      if (F.get('roles').ok) return P('pass', 'A review of the role matrix is recorded.');
+      return P('unknown', 'The report shows account reviews, but not a review of the role matrix itself.', ask2(
+        'Besides the quarterly account review, do you review the role matrix (which roles exist and what each may do) at least once a year?',
+        'Role matrix review with sign-off to be uploaded.', 'Document the role matrix and have system owners review it every year', 'CT-15.3'));
+    } },
+    { key: 'CT-15.4/signoff', req: 'CT-15.4', label: 'Access reviews approved and signed off', run(F) {
+      const r = F.get('review');
+      return r.d && F.get('signoff').ok ? P('pass', `The ${r.value} access review was signed off.`) : null;
+    } },
+  ]);
+
+  extend('ir_plan', (doc, f) => {
+    ctf(f, 'breach', 'Data breach notification steps', line(doc, /(pdpc|breach.*notif|notif.*breach)/i));
+    ctf(f, 'isolate', 'Malware isolation steps', line(doc, /\b(isolate|isolation)\b/i));
+    ctf(f, 'contacts', 'Contacts verified', line(doc, /(call[- ]tree|contacts? (were |last )?verified|contact details verified)/i));
+    const ex = grab(doc, /(tabletop|cyber exercise|drill|simulation exercise)/i, firstDate);
+    f.add('exercise', 'Last cyber exercise', ex ? fmtDate(ex.m[0]) : 'Not found', ex ? ex.snippet : null, { d: ex ? ex.m[0] : null, ct: true });
+  }, [
+    { key: 'CT-9.2/breach', req: 'CT-9.2', label: 'Data breach reporting process', run(F) {
+      return F.get('breach').ok ? P('pass', 'The plan sets out how data breaches are assessed and notified, including to the PDPC.') : null;
+    } },
+    { key: 'CT-13.5/contain', req: 'CT-13.5', label: 'Malware isolation and containment', run(F) {
+      return F.get('isolate').ok ? P('pass', 'The plan includes steps to isolate and contain infected systems.') : null;
+    } },
+    { key: 'CT-21.3/contacts', req: 'CT-21.3', label: 'Incident contacts verified', run(F) {
+      if (F.get('contacts').ok) return P('pass', 'Incident contacts are verified.');
+      return P('unknown', 'The contact list doesn’t record when the contacts were last verified.', {
+        q: 'When were the incident response contacts last checked, for example with a call-tree test?',
+        options: [{ label: 'In the last quarter', status: 'pending', note: 'Call-tree test or contact verification record to be uploaded.' },
+                  { label: 'Not checked regularly', status: 'gap', note: `Verify the contact list and test the call tree every quarter (${tierRef('CT-21.3')}).` }] });
+    } },
+    { key: 'CT-21.4/exercise', req: 'CT-21.4', label: 'Cyber exercise in the last 12 months', run(F, x) {
+      const e = F.get('exercise');
+      if (e.d) {
+        const a = ageDays(e.d, x.ref);
+        return a <= 365 ? P('pass', `Last cyber exercise ${e.value} (${ago(a)}).`) : P('warn', `The last recorded exercise was ${e.value} (${ago(a)}).`);
+      }
+      return P('unknown', 'The plan doesn’t record any cyber exercise, such as a tabletop.', {
+        q: 'Have you run a cyber exercise, such as a tabletop, in the last 12 months?',
+        options: [{ label: 'Yes, I’ll upload the report', status: 'pending', note: 'Exercise report to be uploaded.' },
+                  { label: 'Not yet', status: 'gap', note: `Run a tabletop exercise with management and IT at least once a year (${tierRef('CT-21.4')}).` }] });
+    } },
+  ]);
+
+  extend('data_inventory', (doc, f) => {
+    const algs = [...new Set((doc.text.match(/\b(aes-?\s?(?:128|192|256)|tls\s?1\.[23](?: or higher| or above|\+)?)/ig) || [])
+      .map(s => s.replace(/\s+/g, ' ').replace(/^aes/i, 'AES').replace(/^tls/i, 'TLS')))];
+    f.add('crypto', 'Encryption standards named', algs.join(', ') || 'Not found', line(doc, /\b(aes|tls)\b/i), { ok: algs.length > 0, ct: true });
+    const dfd = line(doc, /(data flow|dfd)/i);
+    const personalOnly = !!dfd && /personal data/i.test(dfd) && !/business-critical|all (critical )?data/i.test(dfd);
+    f.add('dfdScope', 'Data flow diagram covers', dfd ? (personalOnly ? 'Personal data only' : 'Business-critical data') : 'Not found', dfd, { ok: !!dfd, personalOnly, ct: true });
+  }, [
+    { key: 'CT-9.3/crypto', req: 'CT-9.3', label: 'Encryption protocols and key lengths defined', run(F) {
+      const c = F.get('crypto');
+      return c.ok ? P('pass', `Approved encryption is specified: ${c.value}.`) : null;
+    } },
+    { key: 'CT-9.6/dfd', req: 'CT-9.6', label: 'Data flow diagram of all business-critical data', run(F) {
+      const d = F.get('dfdScope');
+      if (!d.ok) return P('unknown', 'No data flow diagram is referenced.', ask2('Do you have a data flow diagram for your business-critical data?',
+        'Data flow diagram to be uploaded.', 'Document how business-critical data flows through your systems', 'CT-9.6'));
+      if (d.personalOnly) return P('warn', 'The data flow diagram covers personal data only. Promoter needs every business-critical data set (e.g. billing, network configurations) and the controls that keep it in.', {
+        q: 'The diagram on file covers personal data. Do you have flow diagrams for your other business-critical data, such as billing and network configurations?',
+        options: [{ label: 'Yes, I’ll upload them', status: 'pending', note: 'Data flow diagrams for the remaining business-critical data sets to be uploaded.' },
+                  { label: 'Only personal data so far', status: 'partial', note: `Extend the data flow diagram to all business-critical data sets (${tierRef('CT-9.6')}).` }] });
+      return P('pass', 'A data flow diagram of business-critical data is referenced.');
+    } },
+  ]);
+
+  extend('risk_register', (doc, f) => {
+    const head = doc.lines.find(l => /(likelihood|impact|rating)/i.test(l) && /owner/i.test(l)) || '';
+    const COLS = { priority: /rating|priority|score/i, treatment: /treatment|mitigation|action/i, owner: /owner/i, timeline: /\bdue\b|target date|deadline|timeline/i };
+    const have = Object.keys(COLS).filter(k => COLS[k].test(head));
+    f.add('regCols', 'Register columns (Cyber Trust)', have.length + ' of 4', head ? trimSnip(head) : null, { have, missing: Object.keys(COLS).filter(k => !have.includes(k)), ct: true });
+    ctf(f, 'method', 'Risk assessment methodology', line(doc, /(methodology|risk criteria|risk assessment process)/i));
+  }, [
+    { key: 'CT-3.1/identify', req: 'CT-3.1', label: 'Cybersecurity risks identified', run(F) {
+      const n = F.get('risks').n;
+      return n ? P('pass', `${n} cybersecurity risks are recorded in the register.`) : P('unknown', 'No individual risks could be read from the register.');
+    } },
+    { key: 'CT-3.2/prioritise', req: 'CT-3.2', label: 'Risks analysed and prioritised', run(F) {
+      return F.get('regCols').have.includes('priority') ? P('pass', 'Every risk is rated for likelihood and impact, with an overall rating.') : P('warn', 'Risks are listed without a rating or priority.');
+    } },
+    { key: 'CT-3.3/treat', req: 'CT-3.3', label: 'Treatment decision for each risk', run(F) {
+      return F.get('regCols').have.includes('treatment') ? P('pass', 'Every risk has a treatment and a decision (treat or accept).') : P('warn', 'No treatment decision is recorded for each risk.');
+    } },
+    { key: 'CT-3.4/annual', req: 'CT-3.4', label: 'Risks reviewed in the last 12 months', run(F, x) {
+      const r = F.get('reviewed');
+      if (!r.d) return P('unknown', 'The register has no review date.');
+      const a = ageDays(r.d, x.ref);
+      return a <= 365 ? P('pass', `Register last reviewed ${r.value} (${ago(a)}).`) : P('fail', `The register was last reviewed ${r.value} (${ago(a)}); risks must be re-identified at least once a year.`);
+    } },
+    { key: 'CT-3.5/method', req: 'CT-3.5', label: 'Risk assessment methodology', run(F) {
+      return F.get('method').ok ? P('pass', 'A risk assessment methodology is referenced.') : null;
+    } },
+    { key: 'CT-3.6/register', req: 'CT-3.6', label: 'Priority, treatment, timeline and owner per risk', run(F) {
+      const c = F.get('regCols');
+      if (!c.missing.length) return P('pass', 'The register records priority, treatment, target date and owner for each risk.');
+      const miss = c.missing.map(m => ({ priority: 'priority', treatment: 'treatment', owner: 'owner', timeline: 'target date' }[m]));
+      return P('warn', `The register has no ${miss.join(' or ')} column, so treatments can’t be tracked to a deadline.`.replace(' column, so treatments can’t be tracked to a deadline', c.missing.includes('timeline') ? ' column, so treatments can’t be tracked to a deadline' : ' column'),
+        c.missing.includes('timeline') ? {
+          q: 'The register doesn’t show target dates for its treatments. Are they tracked somewhere else?',
+          options: [{ label: 'Yes, in a separate tracker', status: 'pending', note: 'Treatment tracker with target dates to be uploaded.' },
+                    { label: 'No target dates yet', status: 'partial', note: `Add a target date and owner to every open treatment (${tierRef('CT-3.6')}).` }] } : null);
+    } },
+  ]);
+
+  /* --------------------- Cyber Trust evidence types --------------------- */
+  // policy register: one document that evidences many Promoter statements
+  const POL_STATUS = /\b(approved|in force|published|draft|under review|not applicable|n\/a|retired|superseded)\b/i;
+  const POLICIES = [
+    { k: 'risk', label: 'Risk assessment methodology', re: /risk (assessment )?methodology|risk assessment (process|procedure)/i },
+    { k: 'regs', label: 'Regulatory compliance register', re: /(regulatory|legal) (compliance )?register|compliance register/i },
+    { k: 'asset', label: 'Asset management and disposal standard', re: /asset management|disposal standard/i },
+    { k: 'data', label: 'Data classification and handling policy', re: /data classification|data handling/i },
+    { k: 'backup', label: 'Backup plan', re: /backup (and|&) recovery plan|backup plan|backup standard/i },
+    { k: 'config', label: 'Secure configuration standard', re: /secure configuration|hardening standard/i },
+    { k: 'logs', label: 'Log management standard', re: /log management|logging standard/i },
+    { k: 'patch', label: 'Patch management procedure', re: /patch management/i },
+    { k: 'access', label: 'Access control and secure log-on policy', re: /access control|secure log-?on/i },
+    { k: 'vendor', label: 'Third-party security requirements', re: /third[- ]party security|vendor security|supplier security/i },
+    { k: 'sdlc', label: 'Secure software development standard', re: /secure (software )?development|secure coding standard/i },
+    { k: 'byod', label: 'BYOD policy', re: /\bbyod\b|bring your own device/i },
+    { k: 'sandbox', label: 'Sandboxing procedure', re: /sandbox|software intake/i },
+  ];
+  const COMMS = [
+    { k: 'news', label: 'Regular staff security updates', re: /(newsletter|monthly (security )?updates?|security bulletin)/i },
+    { k: 'stake', label: 'Security communicated to stakeholders', re: /(ceo|management|leadership)\b.*\b(customers?|partners?|stakeholders?)|security page|customer[- ]facing security/i },
+    { k: 'champ', label: 'Cybersecurity champions', re: /champions?\b/i },
+    { k: 'lawcomm', label: 'Laws communicated to staff', re: /(brief|communicat|train)\w*\b.{0,30}\b(laws?|regulations?|pdpa)\b/i },
+    { k: 'compchk', label: 'Compliance checks', re: /compliance (checks?|reviews?|self-?reviews?|monitoring)/i },
+    { k: 'regwatch', label: 'Regulatory change monitoring', re: /(regulatory|legal) changes?|changes? (to|in) (laws?|regulations?)|reviewed for (regulatory )?changes/i },
+  ];
+  function policyRow(doc, re) {
+    const row = doc.lines.find(l => re.test(l) && POL_STATUS.test(l) && !/^[A-Z]{2,5}-?\d{1,3}:/.test(l));
+    if (!row) return null;
+    const s = row.match(POL_STATUS)[1].toLowerCase();
+    const status = /draft|under review/.test(s) ? 'draft' : /not applicable|n\/a/.test(s) ? 'na' : /retired|superseded/.test(s) ? 'retired' : 'approved';
+    const ds = allDates(row);
+    const id = (row.match(/^([A-Z]{2,5}-?\d{1,3})\b/) || [])[1];
+    const notes = id ? doc.lines.filter(l => l.startsWith(id + ':')).join(' ') : '';
+    const name = (row.split(/\s*\|\s*/).find(c => re.test(c)) || (row.match(re) || [''])[0]).trim();
+    return { row, status, d: ds.length ? ds[0] : null, notes, name };
+  }
+  const polCheck = (req, k, label, need, needMsg, naMsg) => ({ key: req + '/policy', req, label, run(F, x) {
+    const p = F.get('pol:' + k);
+    if (!p || !p.status) return P('unknown', `The policy register doesn’t list a ${label.toLowerCase()}.`, ask2(`I couldn’t find a ${label.toLowerCase()} in the register. Do you have one?`,
+      `${label} to be uploaded.`, `Write and approve a ${label.toLowerCase()}`, req));
+    const nm = p.name || label;
+    if (p.status === 'draft') return P('warn', `${nm} is still a draft, so it isn’t in force yet.`, {
+      q: `${nm} is listed as a draft. Has it been approved since?`,
+      options: [{ label: 'Yes, I’ll upload it', status: 'pending', note: 'Approved version to be uploaded.' },
+                { label: 'Still in draft', status: 'partial', note: `Approve and roll out the ${label.toLowerCase()} before the assessment (${tierRef(req)}).` }] });
+    if (p.status === 'na') return P('warn', naMsg || `The register marks the ${label.toLowerCase()} as not applicable. Record the justification for the assessor.`);
+    if (p.status === 'retired') return P('fail', `${nm} is marked as retired or superseded.`);
+    if (need && p.notes && !need.test(p.notes)) return P('warn', `${nm} is approved, but its summary doesn’t mention ${needMsg}.`);
+    const age = p.d ? ageDays(p.d, x.ref) : null;
+    if (age != null && age > 400) return P('warn', `${nm} was last approved ${fmtDate(p.d)} (${ago(age)}), so its yearly review is overdue.`);
+    return P('pass', `${nm} approved${p.d ? ' ' + fmtDate(p.d) : ''}${need && p.notes ? `, covering ${needMsg}` : ''}.`);
+  } });
+  const comCheck = (req, k, label, okMsg) => ({ key: req + '/comms', req, label, run(F) { return F.get('com:' + k).ok ? P('pass', okMsg) : null; } });
+
+  Object.assign(TYPES, {
+    policy_register: {
+      name: 'Information security policy register', domain: 'PP', tier: 'supporter',   // also evidences CT-5.1 (Supporter)
+      signals: [/policy register|policy framework|policies and standards/g, /\bpol-?\d{1,3}\b/g, /\bpolicies\b/g, /\bprocedure\b/g, /\b(draft|in force)\b/g, /next review/g, /champions?|newsletter/g],
+      extract(doc) {
+        const f = F();
+        const rev = gDate(doc, /(register last reviewed|last reviewed|reviewed on)/i);
+        f.add('reviewed', 'Register last reviewed', fmtDate(rev && rev.d), rev && rev.snippet, { d: rev && rev.d });
+        for (const p of POLICIES) {
+          const r = policyRow(doc, p.re);
+          const v = !r ? 'Not listed' : r.status === 'approved' ? 'Approved' + (r.d ? ' ' + fmtDate(r.d) : '') : r.status === 'draft' ? 'Draft (not approved)' : r.status === 'na' ? 'Not applicable' : 'Retired';
+          f.add('pol:' + p.k, p.label, v, r ? trimSnip(r.row) : null, r ? { status: r.status, d: r.d, notes: r.notes, name: r.name } : { status: null });
+        }
+        for (const c of COMMS) { const l = line(doc, c.re); f.add('com:' + c.k, c.label, l ? 'Yes' : 'Not found', l, { ok: !!l }); }
+        const laws = [...new Set((doc.text.match(/\b(PDPA|Personal Data Protection Act|Cybersecurity Act(?: 2018)?|Telecommunications Act|Computer Misuse Act)\b/g) || []))];
+        f.add('laws', 'Laws and regulations listed', laws.join(', ') || 'Not found', line(doc, /(pdpa|cybersecurity act|telecommunications act|computer misuse act)/i), { list: laws });
+        return f.list;
+      },
+      checks: [
+        { key: 'CT-5.1/laws', req: 'CT-5.1', label: 'Applicable laws and regulations identified', run(F) {
+          const r = F.get('pol:regs'), l = F.get('laws');
+          if (r.status && r.status !== 'retired' && l.list.length) return P('pass', `A regulatory register identifies the applicable laws (${l.list.join(', ')}).`);
+          if (l.list.length) return P('pass', `Applicable laws are identified (${l.list.join(', ')}).`);
+          return null;
+        } },
+        { key: 'CT-5.2/compliance', req: 'CT-5.2', label: 'Compliance with those laws checked', run(F) {
+          return F.get('com:compchk').ok ? P('pass', 'Compliance with the regulatory register is checked periodically.') : null;
+        } },
+        comCheck('CT-5.3', 'lawcomm', 'Laws communicated to employees', 'Employees are briefed on the cybersecurity laws and regulations that apply to them.'),
+        { key: 'CT-5.4/changes', req: 'CT-5.4', label: 'Regulatory changes tracked', run(F) {
+          return F.get('com:regwatch').ok ? P('pass', 'The regulatory register is reviewed for changes in laws and regulations.') : null;
+        } },
+        polCheck('CT-3.5', 'risk', 'Risk assessment methodology', /(depend|control|criteria|scale)/i, 'rating criteria, dependencies and existing controls'),
+        comCheck('CT-7.5', 'champ', 'Cybersecurity champion appointed', 'Cybersecurity champions are appointed to promote awareness.'),
+        polCheck('CT-8.3', 'asset', 'Asset management and disposal standard', /dispos/i, 'secure disposal'),
+        polCheck('CT-8.4', 'asset', 'Asset management and disposal standard', /classif|criticality/i, 'classifying assets by criticality'),
+        polCheck('CT-8.5', 'asset', 'Asset management and disposal standard', /owner|responsib/i, 'asset owner responsibilities'),
+        polCheck('CT-9.5', 'data', 'Data classification and handling policy', /classif|levels?/i, 'classification levels with handling rules'),
+        polCheck('CT-9.7', 'data', 'Data classification and handling policy', /dispos|lifecycle|retention/i, 'the data lifecycle through to disposal'),
+        polCheck('CT-10.4', 'backup', 'Backup plan', /(types?|frequen|retention|storage)/i, 'backup types, frequency and storage'),
+        polCheck('CT-11.3', 'byod', 'BYOD policy', /(segregat|separat|work profile|container)/i, 'separating work and personal data',
+          'The register says BYOD isn’t permitted, but your profile has BYOD in scope. Update the policy or the profile.'),
+        polCheck('CT-12.4', 'config', 'Secure configuration standard', /(server|network)/i, 'servers and network devices'),
+        polCheck('CT-12.5', 'logs', 'Log management standard', /(retention|storage|siem)/i, 'log retention and protected storage'),
+        polCheck('CT-12.6', 'patch', 'Patch management procedure', /(test|pilot)/i, 'testing updates before deployment'),
+        polCheck('CT-13.6', 'sandbox', 'Sandboxing procedure', /(isolat|sandbox|test)/i, 'testing unknown code in isolation'),
+        polCheck('CT-14.3', 'sdlc', 'Secure software development standard', /(coding|api|open[- ]source)/i, 'secure coding, API keys and open-source review'),
+        polCheck('CT-15.5', 'access', 'Access control policy', /least privilege[\s\S]*segregation|segregation[\s\S]*least privilege/i, 'least privilege and segregation of duties'),
+        polCheck('CT-15.6', 'access', 'Secure log-on policy', /(privileged|mfa|log-?on)/i, 'privileged and sensitive access'),
+        polCheck('CT-17.3', 'vendor', 'Third-party security requirements', /(service level|\bsla\b|contract)/i, 'security commitments in vendor contracts'),
+        comCheck('CT-1.3', 'stake', 'Importance of security communicated to stakeholders', 'Management communicates the importance of cybersecurity to staff, customers and partners.'),
+        comCheck('CT-2.3', 'news', 'Employees regularly updated on security', 'Employees get regular updates on security processes, best practices and standards.'),
+      ],
+    },
+
+    network_review: {
+      name: 'Network security review', domain: 'NW', tier: 'practitioner',
+      signals: [/network security|network review|network architecture/g, /\bvlan|segment/g, /802\.1x|allow-?list|network access control/g, /stateful|packet[- ]filter|next-generation|ngfw/g, /\bwps\b|wpa[23]|ssid/g, /rule base|rule review|obsolete/g],
+      extract(doc) {
+        const f = F();
+        const rev = gDate(doc, /(review date|reviewed on|last reviewed|date of review)/i);
+        f.add('reviewed', 'Network review date', fmtDate(rev && rev.d), rev && rev.snippet, { d: rev && rev.d });
+        const nac = line(doc, /(802\.1x|allow-?list|whitelist|network access control|\bnac\b|mac filtering)/i);
+        f.add('nac', 'Network access control', nac ? 'Enforced' : 'Not found', nac, { ok: !!nac });
+        const fw = line(doc, /(stateful|next-generation|ngfw)/i), pf = line(doc, /packet[- ]filter/i);
+        f.add('fw', 'Firewall type', fw ? 'Stateful / next-generation' : pf ? 'Packet filtering' : 'Not found', fw || pf, { stateful: !!fw, packet: !!pf && !fw });
+        const obs = line(doc, /(obsolete|unused rules|rules removed|disabled on all)/i);
+        f.add('cleanup', 'Obsolete rules / protocols removed', obs ? 'Yes' : 'Not found', obs, { ok: !!obs });
+        const wifi = line(doc, /\bwpa[23]/i);
+        f.add('wifi', 'Wi-Fi security', wifi ? (wifi.match(/wpa[23](-enterprise|-personal|-psk)?/i) || ['WPA'])[0] : 'Not found', wifi, { ok: !!wifi });
+        const wpsLine = doc.lines.find(l => /\bwps\b|wi-?fi protected setup/i.test(l));
+        const on = wpsLine ? wpsLine.split(/[;·]/).find(p => /\b(enabled|on|active)\b/i.test(p) && !/\b(disabled|off)\b/i.test(p)) : null;
+        f.add('wps', 'WPS (Wi-Fi Protected Setup)', wpsLine ? (on ? 'Still enabled on some devices' : 'Disabled') : 'Not found', wpsLine ? trimSnip(wpsLine) : null,
+          { found: !!wpsLine, on: !!on, where: on ? on.replace(/^.*?\b(enabled|on|active)\b\s*(on\s+)?/i, '').replace(/[.\s]+$/, '') : '' });
+        const segs = doc.lines.filter(l => /^vlan\s*\d+/i.test(l) || /^(zone|segment)\s*[:\d]/i.test(l));
+        const iso = doc.lines.find(l => /(no internet|no direct internet|not internet[- ]facing|isolated from the internet)/i.test(l) && /(server|business-critical|critical data|erp|crm|database)/i.test(l));
+        f.add('seg', 'Network segments', segs.length ? String(segs.length) : 'Not found', segs[0] ? trimSnip(segs[0]) : null, { n: segs.length });
+        f.add('iso', 'Critical-data zone has no internet access', iso ? 'Yes' : 'Not found', iso ? trimSnip(iso) : null, { ok: !!iso });
+        return f.list;
+      },
+      checks: [
+        { key: 'CT-20.2/nac', req: 'CT-20.2', label: 'Network access control enforced', run(F) {
+          return F.get('nac').ok ? P('pass', 'Unknown devices are kept off the network (port authentication or allow-listing).')
+            : P('unknown', 'The review doesn’t mention network access control.', ask2('Do you use 802.1X, MAC allow-lists or similar to keep unknown devices off the network?',
+              'Network access control configuration to be uploaded.', 'Turn on 802.1X or allow-listing on wired ports and Wi-Fi', 'CT-20.2'));
+        } },
+        { key: 'CT-20.3/stateful', req: 'CT-20.3', label: 'Stateful firewall at the perimeter', run(F) {
+          const w = F.get('fw');
+          if (w.stateful) return P('pass', 'The perimeter firewall does stateful inspection.');
+          if (w.packet) return P('fail', 'The perimeter relies on packet filtering only; the standard asks for a stateful firewall.');
+          return P('unknown', 'The review doesn’t state the firewall type.');
+        } },
+        { key: 'CT-20.4/review', req: 'CT-20.4', label: 'Network reviewed in the last 12 months', run(F, x) {
+          const r = F.get('reviewed');
+          if (!r.d) return P('unknown', 'No review date found.');
+          const a = ageDays(r.d, x.ref);
+          if (a > 365) return P('fail', `The last network review was ${r.value} (${ago(a)}); it’s needed at least once a year.`);
+          return P('pass', `Network architecture and rules reviewed ${r.value} (${ago(a)})${F.get('cleanup').ok ? ', with obsolete rules and protocols removed' : ''}.`);
+        } },
+        { key: 'CT-20.5/wifi', req: 'CT-20.5', label: 'Secure Wi-Fi, WPS disabled', run(F) {
+          const w = F.get('wifi'), s = F.get('wps');
+          if (s.on) return P('fail', `WPS is still enabled on ${s.where || 'some devices'}. The standard requires it to be disabled everywhere.`, {
+            q: `WPS is still on for ${s.where || 'some devices'}. What’s the plan?`,
+            options: [{ label: 'Disabled since the review', status: 'pending', note: 'Updated router configuration showing WPS disabled to be uploaded.' },
+                      { label: 'Fix not done yet', status: 'gap', note: `Disable WPS on the remaining routers before the assessment (${tierRef('CT-20.5')}).` }] });
+          if (!w.ok) return P('unknown', 'Wi-Fi authentication and encryption aren’t described.');
+          if (!s.found) return P('warn', `Wi-Fi uses ${w.value}, but the review doesn’t say whether WPS is disabled.`);
+          return P('pass', `Wi-Fi uses ${w.value} and WPS is disabled.`);
+        } },
+        { key: 'CT-20.6/seg', req: 'CT-20.6', label: 'Critical data isolated from the internet', run(F) {
+          const s = F.get('seg'), i = F.get('iso');
+          if (s.n && i.ok) return P('pass', `The network has ${s.n} segments, and the zone holding business-critical data has no internet access.`);
+          if (s.n) return P('warn', `The network is segmented (${s.n} segments), but it isn’t clear that the critical-data zone has no internet access.`);
+          return P('unknown', 'No network segmentation is described.');
+        } },
+      ],
+    },
+
+    bcdr_plan: {
+      name: 'Business continuity / DR plan', domain: 'BC', tier: 'practitioner',
+      signals: [/business continuity|continuity plan/g, /disaster recovery|\bdr\b/g, /\brto\b|recovery time objective/g, /\brpo\b|recovery point objective/g, /business impact|\bbia\b/g, /failover|redundan|high availability/g],
+      extract(doc) {
+        const f = F();
+        const rev = gDate(doc, /(last reviewed|reviewed on|review date)/i);
+        f.add('reviewed', 'Plan last reviewed', fmtDate(rev && rev.d), rev && rev.snippet, { d: rev && rev.d });
+        const biaL = line(doc, /business impact analysis|\bbia\b/i), bia = gDate(doc, /business impact analysis|\bbia\b/i);
+        f.add('bia', 'Business impact analysis', bia ? fmtDate(bia.d) : biaL ? 'Referenced' : 'Not found', bia ? bia.snippet : biaL, { ok: !!biaL, d: bia && bia.d });
+        // BIA rows: a system plus a recovery target such as "4 hours"
+        const rows = doc.lines.filter(l => /\|/.test(l) && /\b\d+\s*(hours?|hrs?|minutes?|mins?|days?)\b/i.test(l) && !/(test|exercise)/i.test(l));
+        const noRed = rows.filter(l => /\b(none|no redundancy|single server|single point|not redundant)\b/i.test(l));
+        const name = l => l.split(/\s*\|\s*/)[0].replace(/\(.*?\)/g, '').trim();
+        f.add('targets', 'Critical systems with RTO / RPO', rows.length ? String(rows.length) : 'Not found', rows[0] ? trimSnip(rows[0]) : null,
+          { n: rows.length, rto: /\brto\b|recovery time/i.test(doc.text), rpo: /\brpo\b|recovery point/i.test(doc.text) });
+        f.add('nored', 'Critical systems without redundancy', noRed.length ? noRed.map(name).join(', ') : 'None', noRed[0] ? trimSnip(noRed[0]) : null, { n: noRed.length });
+        const test = gDate(doc, /(failover test|dr test|dr exercise|disaster recovery test|recovery test)/i);
+        f.add('test', 'Last failover / DR test', fmtDate(test && test.d), test && test.snippet, { d: test && test.d });
+        const proc = line(doc, /(redundancy procedure|failover procedure|tested (quarterly|monthly|annually|every))/i);
+        f.add('proc', 'Redundancy process', proc ? 'Defined' : 'Not found', proc, { ok: !!proc });
+        return f.list;
+      },
+      checks: [
+        { key: 'CT-22.2/redundancy', req: 'CT-22.2', label: 'Redundancy for critical assets', run(F) {
+          const t = F.get('targets'), n = F.get('nored');
+          if (!t.n) return P('unknown', 'No list of critical systems was found.');
+          if (!n.n) return P('pass', `All ${t.n} critical systems have a redundancy arrangement.`);
+          const one = n.n === 1;
+          return P('warn', `${n.n} of ${t.n} critical systems ${one ? 'has' : 'have'} no redundancy: ${n.value}.`, {
+            q: `${n.value} ${one ? 'is' : 'are'} critical but ${one ? 'has' : 'have'} no redundancy. How is that handled?`,
+            options: [{ label: 'Risk accepted by management', status: 'review', note: `No redundancy for ${n.value}: show the signed risk acceptance and how the restore time compares with the RTO.` },
+                      { label: 'Redundancy is planned', status: 'partial', note: `Add redundancy for ${n.value} (${tierRef('CT-22.2')}).` }] });
+        } },
+        { key: 'CT-22.3/bia', req: 'CT-22.3', label: 'BIA with RTOs and RPOs', run(F) {
+          const b = F.get('bia'), t = F.get('targets');
+          if (b.ok && t.rto && t.rpo && t.n) return P('pass', `The business impact analysis${b.d ? ' (' + b.value + ')' : ''} sets an RTO and RPO for ${t.n} critical systems.`);
+          if (b.ok) return P('warn', 'A business impact analysis is referenced, but RTOs and RPOs aren’t both defined.');
+          return P('unknown', 'No business impact analysis found.');
+        } },
+        { key: 'CT-22.4/process', req: 'CT-22.4', label: 'Redundancy maintained and tested', run(F, x) {
+          const p = F.get('proc'), t = F.get('test');
+          const a = t.d ? ageDays(t.d, x.ref) : null;
+          if (p.ok && a != null && a <= 365) return P('pass', `Redundancy is maintained under a defined process; last DR test ${t.value} (${ago(a)}).`);
+          if (p.ok) return P('warn', `A redundancy process is defined, but ${a == null ? 'no test is recorded' : 'the last test was ' + t.value + ' (' + ago(a) + ')'}.`);
+          return P('unknown', 'No redundancy or failover process is described.');
+        } },
+      ],
+    },
+
+    physical_console: {
+      name: 'Physical security overview', domain: 'PH', tier: 'practitioner',
+      signals: [/physical/g, /cctv|camera/g, /visitor/g, /perimeter|turnstile|fence|security guard/g, /sensors?\b|alarms?\b|smoke detect|water[- ]leak/g, /cable lock|locked rack|racks? locked/g, /courier|physical media|backup tapes?/g],
+      extract(doc) {
+        const f = F();
+        const dt = gDate(doc, /(as of|as at|report date|generated)/i);
+        f.add('date', 'Report date', fmtDate(dt && dt.d), dt && dt.snippet, { d: dt && dt.d });
+        const risk = line(doc, /(physical|environmental) risks?/i), det = line(doc, /(sensor|alarm|smoke|water[- ]leak|detector)/i);
+        f.add('risk', 'Physical risks identified', risk ? 'Yes' : 'Not found', risk, { ok: !!risk });
+        f.add('detect', 'Detective measures', det ? 'Sensors / alarms' : 'Not found', det, { ok: !!det });
+        const lock = line(doc, /(cable locks?|locked racks?|racks? locked|tamper)/i);
+        f.add('locks', 'Equipment locks', lock ? 'In place' : 'Not found', lock, { ok: !!lock });
+        const per = line(doc, /(perimeter|turnstile|fence|security guard|shutter)/i);
+        f.add('perimeter', 'Perimeter controls', per ? 'In place' : 'Not found', per, { ok: !!per });
+        const vis = line(doc, /visitor/i);
+        const visOk = !!vis && /(register|approv|sign[- ]?in|host|id check)/i.test(vis);
+        f.add('visitors', 'Visitor management', vis ? (visOk ? 'Registered and approved' : 'Mentioned') : 'Not found', vis, { ok: visOk, found: !!vis });
+        const cctv = doc.lines.filter(l => /cctv|camera/i.test(l));
+        const gap = cctv.find(l => /(business hours|office hours|opening hours|not 24|daytime only)/i.test(l));
+        const all = !gap && cctv.some(l => /24\s*\/\s*7|24x7|24 hours|round the clock/i.test(l));
+        f.add('cctv', 'CCTV monitoring', cctv.length ? (gap ? 'Not 24/7 at every site' : all ? '24/7' : 'In place') : 'Not found', gap || cctv[0] || null, { found: cctv.length > 0, all, gap: gap ? trimSnip(gap) : null });
+        const media = line(doc, /(media|tapes?|removable drives?|courier)/i);
+        f.add('media', 'Physical media handling', media ? 'Defined' : 'Not found', media, { ok: !!media && /(locked|courier|sign-?out|encrypt)/i.test(media), found: !!media });
+        return f.list;
+      },
+      checks: [
+        { key: 'CT-19.2/detect', req: 'CT-19.2', label: 'Physical risks identified, with alerts', run(F) {
+          const r = F.get('risk'), d = F.get('detect');
+          if (r.ok && d.ok) return P('pass', 'Physical and environmental risks are identified, and sensors and alarms alert staff.');
+          if (d.ok) return P('warn', 'Sensors and alarms are in place, but no list of physical risks is shown.');
+          return P('unknown', 'No detective physical controls are shown.');
+        } },
+        { key: 'CT-19.3/locks', req: 'CT-19.3', label: 'Equipment protected from theft and tampering', run(F) {
+          return F.get('locks').ok ? P('pass', 'Equipment is secured with locks (cable locks, locked racks).') : P('unknown', 'No equipment locks or tamper protection are shown.');
+        } },
+        { key: 'CT-19.4/perimeter', req: 'CT-19.4', label: 'Perimeter security', run(F) {
+          return F.get('perimeter').ok ? P('pass', 'Perimeter controls are in place.') : P('unknown', 'No perimeter controls are shown.');
+        } },
+        { key: 'CT-19.5/visitors', req: 'CT-19.5', label: 'Visitors registered and authorised', run(F) {
+          const v = F.get('visitors');
+          if (v.ok) return P('pass', 'Visitors are registered and approved before entry.');
+          return v.found ? P('warn', 'Visitors are mentioned, but registration and approval aren’t shown.') : P('unknown', 'No visitor management is shown.');
+        } },
+        { key: 'CT-19.6/cctv', req: 'CT-19.6', label: 'Premises monitored 24/7', run(F) {
+          const c = F.get('cctv');
+          if (c.gap) return P('warn', `Not every site is monitored around the clock: “${c.gap}”.`, {
+            q: 'CCTV at some sites only covers business hours. Is there other after-hours monitoring there, such as a monitored alarm?',
+            options: [{ label: 'Yes, a monitored alarm', status: 'review', note: 'After hours, those sites rely on a monitored alarm instead of CCTV. Upload the monitoring contract for the assessor.' },
+                      { label: 'No after-hours monitoring', status: 'gap', note: `Extend CCTV recording or alarm monitoring to 24/7 at every site (${tierRef('CT-19.6')}).` }] });
+          if (c.all) return P('pass', 'Premises are monitored 24/7.');
+          return c.found ? P('warn', 'CCTV is in place, but 24/7 monitoring isn’t shown.') : P('unknown', 'No CCTV or monitoring information is shown.');
+        } },
+        { key: 'CT-19.7/media', req: 'CT-19.7', label: 'Physical media stored and moved securely', run(F) {
+          const m = F.get('media');
+          if (m.ok) return P('pass', 'Physical media is stored and transported under control (locked containers, courier, sign-out).');
+          return m.found ? P('warn', 'Physical media is mentioned, but secure storage and transport aren’t shown.') : P('unknown', 'No physical media handling is shown.');
+        } },
+      ],
+    },
+
+    va_report: {
+      name: 'Vulnerability assessment report', domain: 'VA', tier: 'promoter',
+      signals: [/vulnerabilit/g, /\bscan/g, /\bcve-\d{4}/g, /cvss/g, /non-intrusive|authenticated scan|credentialed/g, /remediat/g],
+      extract(doc) {
+        const f = F();
+        const dt = gDate(doc, /(scan window|scan date|scanned on|scan period|assessment date)/i) || gDate(doc, /(report date|generated)/i);
+        f.add('date', 'Scan date', fmtDate(dt && dt.d), dt && dt.snippet, { d: dt && dt.d });
+        const plan = line(doc, /(vulnerability assessment plan|va plan|scanning plan)/i);
+        const full = !!plan && /approved/i.test(plan) && /(objective|scope)/i.test(plan);
+        f.add('plan', 'Vulnerability assessment plan', plan ? (full ? 'Approved, with objectives and scope' : 'Referenced') : 'Not found', plan, { ok: !!plan, full });
+        const meth = line(doc, /(non-intrusive|no exploitation|authenticated|credentialed)/i);
+        const nonint = !!meth && /non-intrusive|no exploitation/i.test(meth);
+        f.add('method', 'Scan method', meth ? (nonint ? 'Non-intrusive' : 'Authenticated') : 'Not found', meth, { ok: nonint });
+        const sum = line(doc, /(findings summary|findings by severity|severity summary)/i) || '';
+        const cnt = k => { const m = sum.match(new RegExp(k + '\\D{0,4}(\\d+)', 'i')); return m ? num(m[1]) : null; };
+        const sv = { critical: cnt('critical'), high: cnt('high'), medium: cnt('medium'), low: cnt('low') };
+        f.add('findings', 'Findings by severity', sum ? ['critical', 'high', 'medium', 'low'].map(k => `${sv[k] == null ? '?' : sv[k]} ${k}`).join(' · ') : 'Not found', sum || null, sv);
+        const freq = line(doc, /\b(quarterly|monthly|annually|yearly|every \d+ months)\b/i);
+        f.add('freq', 'Scan frequency', freq ? (freq.match(/\b(quarterly|monthly|annually|yearly|every \d+ months)\b/i) || [''])[0] : 'Not found', freq, { ok: !!freq });
+        return f.list;
+      },
+      checks: [
+        { key: 'CT-18.3/plan', req: 'CT-18.3', label: 'Vulnerability assessment plan', run(F) {
+          const p = F.get('plan');
+          if (p.full) return P('pass', 'An approved vulnerability assessment plan sets the objectives and scope.');
+          if (p.ok) return P('warn', 'A VA plan is referenced, but its approval, objectives or scope aren’t shown.');
+          return P('unknown', 'No vulnerability assessment plan is referenced.', ask2('Do you have a written vulnerability assessment plan (objectives, scope, frequency)?',
+            'VA plan to be uploaded.', 'Write and approve a vulnerability assessment plan', 'CT-18.3'));
+        } },
+        { key: 'CT-18.4/scan', req: 'CT-18.4', label: 'Non-intrusive scan in the last 12 months', run(F, x) {
+          const d = F.get('date'), m = F.get('method'), fd = F.get('findings');
+          if (!d.d) return P('unknown', 'No scan date found.');
+          const a = ageDays(d.d, x.ref);
+          if (a > 365) return P('fail', `The last scan was ${d.value} (${ago(a)}); scans are needed at least once a year.`);
+          const sev = fd && fd.critical != null ? ` Findings: ${fd.value}.` : '';
+          return P(m.ok ? 'pass' : 'warn', `Scanned ${d.value} (${ago(a)})${m.ok ? ' with non-intrusive scans' : ', but the scans aren’t described as non-intrusive'}.${sev}`);
+        } },
+      ],
+    },
+  });
+
   /* ----------------------------- classify ---------------------------- */
   function classify(text) {
     const lc = text.toLowerCase();
@@ -917,9 +1430,10 @@ window.Engine = (function () {
     const checks = [];
     for (const c of t.checks) {
       const req = KB.requirements.find(r => r.id === c.req);
-      if (req && req.when && !ctx.profile[req.when]) continue; // not applicable
+      if (req && !KB.applies(req, ctx.profile)) continue; // not applicable to this scope / certification target
       let res;
       try { res = c.run(Fx, ctx); } catch (e) { res = P('unknown', 'Could not evaluate: ' + e.message); }
+      if (!res) continue;   // supporting evidence only: nothing to report when the document is silent
       checks.push(Object.assign({ key: c.key, req: c.req, label: c.label }, res));
     }
     // strip non-serialisable props

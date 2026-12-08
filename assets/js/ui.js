@@ -46,6 +46,13 @@ window.UI = (function () {
     cross: '<path d="M16 3h5v5M8 21H3v-5M21 3l-7 7M3 21l7-7"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    network: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3h14v3M12 8v5"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+    phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+    code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+    scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+    award: '<circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/>',
   };
   const icon = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.dot}</svg>`;
 
@@ -57,7 +64,16 @@ window.UI = (function () {
   }
   const RES = { pass: ['met', 'check', 'Pass'], warn: ['partial', 'half', 'Partial'], fail: ['gap', 'x', 'Fail'], unknown: ['review', 'help', 'Unclear'], info: ['info', 'info', 'Info'] };
   function resultIcon(r) { const x = RES[r] || RES.unknown; return `<span class="res res-${x[0]}" title="${x[2]}">${icon(x[1])}</span>`; }
-  function levelTag(level) { return level === 'shall' ? '<span class="lvl shall" title="Requirement: must be met to certify">Requirement</span>' : '<span class="lvl should" title="Recommendation: good practice">Recommended</span>'; }
+  // pass a requirement for a tier-aware tag (Cyber Trust statements, CE recommendations that a tier makes mandatory)
+  function levelTag(x) {
+    const req = typeof x === 'object' ? x : null, level = req ? req.level : x;
+    if (req && req.tier) return tierTag(req.tier, 'Cyber Trust ' + KB.TIER_NAME[req.tier] + ' statement: must be answered “Yes” (or justified as not applicable) to certify at this tier');
+    if (req && level === 'should' && Store.mandatory(req)) return '<span class="lvl shall" title="A Cyber Essentials recommendation. Cyber Trust Practitioner and above require all recommendations (B.x.2), so it must be met.">Required</span>';
+    return level === 'shall' ? '<span class="lvl shall" title="Requirement: must be met to certify">Requirement</span>' : '<span class="lvl should" title="Recommendation: good practice">Recommended</span>';
+  }
+  const tierTag = (tier, title) => `<span class="lvl tier t-${tier}" title="${esc(title || 'Cyber Trust ' + KB.TIER_NAME[tier] + ' tier')}">${KB.TIER_NAME[tier]}</span>`;
+  // the clause reference shown for a domain under the selected target
+  const domainRef = d => Store.isTrust() ? d.ct : d.ce;
 
   function ring(pct, size, stroke, label) {
     size = size || 56; stroke = stroke || 6;
@@ -116,7 +132,8 @@ window.UI = (function () {
   function docTypeName(d) { return d.typeId && Engine.TYPES[d.typeId] ? Engine.TYPES[d.typeId].name : 'Unrecognised document'; }
 
   function fieldsTable(d, limit) {
-    const rows = (d.fields || []).filter(f => f.value !== undefined).slice(0, limit || 99);
+    const trust = Store.isTrust();
+    const rows = (d.fields || []).filter(f => f.value !== undefined && (trust || !f.ct)).slice(0, limit || 99);
     if (!rows.length) return '<p class="muted small">No structured fields were extracted.</p>';
     return `<table class="fields"><tbody>${rows.map(f => {
       const missing = f.value === '—' || f.value === 'Not found' || f.value === 'None found' || f.value === 'Not shown' || f.value === 'No';
@@ -134,5 +151,5 @@ window.UI = (function () {
     }).join('')}</ul>`;
   }
 
-  return { esc, md, icon, domain, statusPill, resultIcon, levelTag, ring, stackBar, toast, modal, fmtSize, fmtTime, docTypeName, fieldsTable, checksList, BAR_ORDER };
+  return { esc, md, icon, domain, statusPill, resultIcon, levelTag, tierTag, domainRef, ring, stackBar, toast, modal, fmtSize, fmtTime, docTypeName, fieldsTable, checksList, BAR_ORDER };
 })();

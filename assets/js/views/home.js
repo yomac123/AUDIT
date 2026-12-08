@@ -4,18 +4,45 @@ window.Views = window.Views || {};
 Views.home = function (app) {
   const { icon, esc } = UI;
   const o = Store.overall();
+  const T = Store.target(), trust = T.rank > 0;
+  const active = Store.activeDomains(), later = KB.domains.filter(d => !active.includes(d));
+  const inScopeN = KB.requirements.filter(r => KB.inTarget(r, Store.profile)).length;
+  const typesFor = rank => Object.values(Engine.TYPES).filter(t => !t.tier || KB.RANK[t.tier] <= rank).length;
 
   function domainCards() {
-    return KB.domains.map(d => {
+    return active.map(d => {
       const s = Store.domainStats(d.id);
       return `<a class="dom-card" href="#/library/${d.id}">
         <div class="dom-ic">${icon(d.icon)}</div>
         <div class="dom-body">
-          <h4>${esc(d.name)}</h4>
-          <p class="dom-ce">${esc(d.ce)}</p>
+          <h4>${esc(d.name)}${d.tier ? ' ' + UI.tierTag(d.tier) : ''}</h4>
+          <p class="dom-ce">${esc(UI.domainRef(d))}</p>
           <p class="dom-sum">${esc(d.summary)}</p>
           <div class="dom-foot">${UI.stackBar(s.counts, s.total, d.name)}<span class="dom-n">${s.counts.met}/${s.total} met</span></div>
         </div></a>`;
+    }).join('') + (later.length ? `<div class="dom-later"><b>${icon('layers')} Added by higher Cyber Trust tiers</b>
+      <div>${later.map(d => `<a href="#/library/${d.id}">${icon(d.icon)} ${esc(d.name)} ${UI.tierTag(d.tier)}</a>`).join('')}</div></div>` : '');
+  }
+
+  // one card per certification target, with what AuditPilot covers for it
+  function targetCards() {
+    return KB.targets.map(t => {
+      const on = t.id === T.id;
+      const stmts = KB.trust.filter(s => KB.RANK[s.tier] <= t.rank);
+      const own = KB.trust.filter(s => s.tier === t.id);
+      const reqs = KB.requirements.filter(r => KB.inTarget(r, { target: t.id }));
+      const samples = SAMPLES.filter(x => { const ty = Engine.TYPES[x.docType]; return !ty.tier || KB.RANK[ty.tier] <= t.rank; }).length;
+      const newDom = KB.domains.filter(d => d.tier === t.id).map(d => d.name);
+      const adds = t.rank === 0 ? `${reqs.filter(r => r.level === 'shall').length} requirements and ${reqs.filter(r => r.level === 'should').length} recommendations across 9 domains.`
+        : t.rank === 1 ? `${own.filter(x => x.ce).length} statements require all Cyber Essentials requirements; ${own.filter(x => x.req).length} more cover risk, compliance, breach reporting and encryption.`
+        : `Adds ${own.length} statements${t.rank === 2 ? ', including all Cyber Essentials recommendations' : ''}, and the ${newDom.join(', ')} domain${newDom.length > 1 ? 's' : ''}.`;
+      return `<div class="tgt${on ? ' on' : ''}">
+        <div class="tgt-h">${t.rank ? UI.tierTag(t.id) : '<span class="lvl ce">CE</span>'}<b>${esc(t.rank ? t.tier : t.name)}</b><small>${esc(t.mark)}</small></div>
+        <div class="tgt-n"><div><b>${t.domains}</b><small>domains</small></div><div><b>${t.rank ? stmts.length : reqs.length}</b><small>${t.rank ? 'statements' : 'requirements'}</small></div><div><b>${samples}</b><small>sample files</small></div></div>
+        <p>${esc(adds)}</p>
+        <p class="tgt-rule">${icon('shield')}<span>${esc(t.rule)}</span></p>
+        <button class="btn sm ${on ? 'primary' : 'ghost'}" data-target="${t.id}" ${on ? 'aria-pressed="true"' : ''}>${on ? icon('check') + ' Current target' : 'Set as target'}</button>
+      </div>`;
     }).join('');
   }
 
@@ -23,14 +50,14 @@ Views.home = function (app) {
   <section class="hero">
     <div class="hero-inner">
       <div class="hero-copy">
-        <span class="eyebrow">${icon('shield')} CSA Cyber Essentials mark · 2025 edition</span>
-        <h1>Cyber Essentials audits,<br><span class="grad">guided end to end.</span></h1>
-        <p class="lead">AuditPilot walks your team through every applicable CSA requirement and asks for the evidence auditors accept. It reads the PDFs and screenshots you upload, fills in what it can and explains what is still missing.</p>
+        <span class="eyebrow">${icon('shield')} ${trust ? `CSA Cyber Trust mark · ${esc(T.tier)} tier` : 'CSA Cyber Essentials mark'} · 2025 edition</span>
+        <h1>${trust ? 'Cyber Trust' : 'Cyber Essentials'} audits,<br><span class="grad">guided end to end.</span></h1>
+        <p class="lead">AuditPilot walks your team through every applicable CSA ${trust ? 'preparedness statement' : 'requirement'} and asks for the evidence auditors accept. It reads the PDFs and screenshots you upload, fills in what it can and explains what is still missing.</p>
         <div class="cta-row">
           <a class="btn primary lg" href="#/assistant">${icon('chat')} Start guided assessment</a>
           <a class="btn ghost-light lg" href="#/verify">${icon('upload')} Try evidence verification</a>
         </div>
-        <p class="hero-note">${icon('building')} Demo organisation: <strong>${esc(Store.profile.org)}</strong> (fictional) · <button class="linkish" id="edit-profile">change</button></p>
+        <p class="hero-note">${icon('building')} Demo organisation: <strong>${esc(Store.profile.org)}</strong> (fictional) · <button class="linkish" id="edit-profile">change</button> · ${icon('award')} Target: <a class="linkish" href="#targets" id="to-targets">${esc(T.name)}</a></p>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="hv-card hv-chat">
@@ -72,7 +99,7 @@ Views.home = function (app) {
       <h2>AI-guided assessment</h2>
       <p class="lead-sm">A conversational assistant that behaves like an experienced assessor sitting next to you.</p>
       <ul class="ticks">
-        <li><b>Scopes first.</b> It asks about cloud, BYOD, personal data and AI use, then only covers the requirements that apply to you.</li>
+        <li><b>Scopes first.</b> It asks which mark you’re aiming for (Cyber Essentials or a Cyber Trust tier) and about cloud, BYOD, personal data and AI use, then only covers what applies to you.</li>
         <li><b>Explains each requirement</b> in plain language, with the clause reference and whether it is mandatory.</li>
         <li><b>Requests specific evidence</b> (“an LMS completion report showing completed vs. total”) and says how to export it.</li>
         <li><b>Asks follow-up questions</b> when evidence is incomplete, and records your answer and the remediation.</li>
@@ -82,7 +109,7 @@ Views.home = function (app) {
     </div>
     <div class="feature-visual">
       <div class="flow">
-        ${[['building', 'Scope', 'Profile decides which of the 61 requirements apply'],
+        ${[['building', 'Scope', `Target and profile decide which of the ${inScopeN} ${trust ? 'items' : 'requirements'} apply`],
            ['help', 'Ask', '“Do all employees in scope complete awareness training?”'],
            ['upload', 'Request evidence', 'Upload, use a sample, or flag as pending'],
            ['search', 'Verify', 'The evidence engine reads the file and checks the clause'],
@@ -109,7 +136,7 @@ Views.home = function (app) {
     </div>
     <div class="feature-visual">
       <div class="pipeline">
-        ${[['upload', 'Upload', 'PDF · PNG · JPG · CSV'], ['file', 'Extract text', 'pdf.js / OCR'], ['layers', 'Classify', '9 evidence types'], ['search', 'Extract fields', 'dates, %, counts, settings'], ['shield', 'Evaluate', 'clause thresholds'], ['cross', 'Cross-check', 'across documents']]
+        ${[['upload', 'Upload', 'PDF · PNG · JPG · CSV'], ['file', 'Extract text', 'pdf.js / OCR'], ['layers', 'Classify', `${typesFor(T.rank)} evidence types`], ['search', 'Extract fields', 'dates, %, counts, settings'], ['shield', 'Evaluate', 'clause thresholds'], ['cross', 'Cross-check', 'across documents']]
           .map(s => `<div class="pipe"><div class="pipe-ic">${icon(s[0])}</div><b>${s[1]}</b><small>${s[2]}</small></div>`).join('<div class="pipe-arrow">' + icon('chevron') + '</div>')}
       </div>
       <div class="mini-fields">
@@ -120,12 +147,22 @@ Views.home = function (app) {
     </div>
   </section>
 
+  <section class="wrap targets-sec" id="targets">
+    <div class="section-head">
+      <span class="kicker">${icon('award')} Certification targets</span>
+      <h2>Cyber Essentials and three Cyber Trust tiers</h2>
+      <p class="muted">Pick the mark you’re preparing for. The assistant, the evidence checks and the readiness report all follow that target’s rules. Cyber Trust tiers are cumulative: each tier includes every statement of the tiers below it.</p>
+    </div>
+    <div class="tgt-grid">${targetCards()}</div>
+    <p class="muted small tgt-note">${icon('info')} AuditPilot combines Cyber Trust’s Risk management (B.3) and Compliance (B.5) domains in one area, so Supporter shows 9 areas for its 10 domains. ${KB.notModelled.map(x => `${x.name} (${x.domains} domains)`).join(' and ')} are not modelled in this prototype.</p>
+  </section>
+
   <section class="band">
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Coverage</span>
-        <h2>Nine audit domains, mapped to the CSA clauses</h2>
-        <p class="muted">Each domain lists its requirements, the evidence auditors typically accept and how to retrieve it. Bars show the demo organisation’s live status.</p>
+        <h2>${active.length} audit domains, mapped to the CSA clauses</h2>
+        <p class="muted">Each domain lists its ${trust ? 'statements and requirements' : 'requirements'}, the evidence auditors typically accept and how to retrieve it. Bars show the demo organisation’s live status for the ${esc(T.name)} target.</p>
       </div>
       <div class="dom-grid">${domainCards()}</div>
     </div>
@@ -141,18 +178,26 @@ Views.home = function (app) {
       <li class="hl"><b>Guided self-assessment</b><span>The assistant covers every applicable requirement (§4.5)</span></li>
       <li class="hl"><b>Verified evidence pack</b><span>Uploads checked and gaps closed before submission</span></li>
       <li><b>Independent assessment</b><span>Desktop review by a CSA-appointed certification body (§4.6)</span></li>
-      <li><b>Certified</b><span>All requirements met; mark valid for 2 years (§4.7)</span></li>
+      <li><b>Certified</b><span>${trust ? 'Tier rule met (§4.9.3); valid for 3 years with a yearly surveillance audit' : 'All requirements met; mark valid for 2 years (§4.7)'}</span></li>
     </ol>
   </section>
 
   <footer class="foot">
     <div class="wrap foot-inner">
       <div><b>AuditPilot</b>: Final Year Project prototype. Not affiliated with or endorsed by the Cyber Security Agency of Singapore.</div>
-      <div class="muted small">Requirements are paraphrased from the CSA Cybersecurity Certification “Cyber Essentials mark”, second edition (03-2025 preview). The demo organisation and all sample evidence are fictional. Evidence is processed in your browser and stored only in this browser’s local storage.</div>
+      <div class="muted small">Requirements are paraphrased from the CSA Cybersecurity Certification “Cyber Essentials mark”, second edition (03-2025 preview), and the “Cyber Trust mark”, 2025 edition. The demo organisation and all sample evidence are fictional. Evidence is processed in your browser and stored only in this browser’s local storage.</div>
     </div>
   </footer>`;
 
   app.querySelector('#edit-profile').onclick = () => Views.profileModal();
+  app.querySelector('#to-targets').onclick = e => { e.preventDefault(); app.querySelector('#targets').scrollIntoView({ behavior: 'smooth' }); };
+  app.querySelectorAll('[data-target]').forEach(b => b.onclick = () => {
+    if (b.dataset.target === T.id) return;
+    Store.setProfile({ target: b.dataset.target });
+    UI.toast('Target set to ' + KB.target(Store.profile).name);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));   // re-render with the new target
+    const sec = document.getElementById('targets'); if (sec) sec.scrollIntoView();
+  });
   const unsub = Store.subscribe(() => { const g = app.querySelector('.dom-grid'); if (g) g.innerHTML = domainCards(); });
   return unsub;
 };
@@ -164,18 +209,20 @@ Views.profileModal = function () {
   const tog = (k, label, hint) => `<label class="tog"><input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''}><span class="tog-ui"></span><span><b>${label}</b><small>${hint}</small></span></label>`;
   UI.modal(`
     <h3>${icon('building')} Organisation profile</h3>
-    <p class="muted small">The profile decides which requirements apply. Changing it re-evaluates all uploaded evidence.</p>
+    <p class="muted small">The target and profile decide which requirements apply. Changing them re-evaluates all uploaded evidence.</p>
     <form id="pf" class="form">
       <label>Organisation name<input name="org" value="${esc(p.org)}" required></label>
       <div class="row2">
         <label>Sector<input name="sector" value="${esc(p.sector)}"></label>
         <label>Size<select name="size">${['Under 50 employees', '50–250 employees', '250–1,000 employees', 'Over 1,000 employees'].map(s => `<option ${s === p.size ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       </div>
+      <label>Certification target<select name="target">${KB.targets.map(t => `<option value="${t.id}" ${t.id === (p.target || 'ce') ? 'selected' : ''}>${esc(t.name)} (${t.domains} domains)</option>`).join('')}</select></label>
       <fieldset><legend>Certification scope</legend>
         ${tog('cloud', 'Cloud services', 'SaaS such as Microsoft 365, or IaaS/PaaS')}
         ${tog('byod', 'Personal devices (BYOD)', 'Staff use their own phones/laptops for work')}
         ${tog('pd', 'Substantive personal data', 'A breach could be of significant scale')}
         ${tog('ai', 'AI tools in use', 'Staff use public or enterprise AI services')}
+        ${tog('dev', 'Develops software or websites', 'In-house code, scripts or integrations (Cyber Trust Promoter)')}
       </fieldset>
       <label>Audit reference date <small class="muted">(used for recency checks)</small><input type="date" name="refDate" value="${esc(p.refDate)}"></label>
       <div class="modal-actions">
@@ -188,7 +235,7 @@ Views.profileModal = function () {
       e.preventDefault();
       const f = new FormData(e.target);
       Store.setProfile({ org: f.get('org').trim() || p.org, sector: f.get('sector'), size: f.get('size'), refDate: f.get('refDate') || p.refDate,
-        cloud: !!f.get('cloud'), byod: !!f.get('byod'), pd: !!f.get('pd'), ai: !!f.get('ai') });
+        cloud: !!f.get('cloud'), byod: !!f.get('byod'), pd: !!f.get('pd'), ai: !!f.get('ai'), dev: !!f.get('dev'), target: f.get('target') || 'ce' });
       close(); UI.toast('Profile saved: applicable requirements updated');
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     };

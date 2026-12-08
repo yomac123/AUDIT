@@ -17,6 +17,18 @@ Views.assistant = (function () {
   const $ = s => root && root.querySelector(s);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const samples = () => window.SAMPLES || [];
+  // domains of the selected certification target, in walkthrough order (Conv.cursor.d indexes this list)
+  const doms = () => Store.activeDomains();
+  const trust = () => Store.isTrust();
+  // how binding a requirement is under the selected target, as a sentence
+  function levelText(req) {
+    const T = Store.target();
+    if (req.tier) return `This is a **Cyber Trust ${KB.TIER_NAME[req.tier]} preparedness statement**, so for ${T.tier} it must be answered “Yes”${T.rank >= 2 ? ' (or justified as not applicable)' : ''}. A gap blocks certification.`;
+    if (req.level === 'shall') return 'This is a **mandatory requirement** (“shall”), so an open gap blocks certification.';
+    if (Store.mandatory(req)) return `This is a Cyber Essentials **recommendation**, but Cyber Trust ${T.tier} requires all of them (statement B.x.2), so it **blocks certification** here.`;
+    return 'This is a **recommendation** (“should”). It won’t block certification, but assessors may record it as an observation.';
+  }
+  const mandWord = req => Store.mandatory(req) ? 'mandatory' : 'a recommendation';
 
   /* ---------------------------- conversation core ---------------------------- */
   function persist() { Store.saveChat({ log: Conv.log.slice(-250), cursor: Conv.cursor, announced: Conv.announced, done: Conv.done }); }
@@ -49,6 +61,7 @@ Views.assistant = (function () {
   const NO = { id: 'no', label: 'No' };
   const UNSURE = { id: 'unsure', label: 'Not sure, explain', icon: 'help' };
   const SKIP = { id: 'skip', label: 'Skip for now' };
+  const NA = { id: 'na', label: 'Not applicable to us', icon: 'minus' };
 
   function intentOf(text) {
     const t = text.toLowerCase().trim();
@@ -118,7 +131,7 @@ Views.assistant = (function () {
   function onJump(di) {
     if (Conv.progress) { UI.toast('Wait for the current file to finish verifying.', 'error'); return; }
     if (!Store.profile.scoped && Conv.running) { UI.toast('Answer the scope questions first: they decide which requirements apply.', 'error'); return; }
-    userSay(`Go to ${KB.domains[di].name}`);
+    userSay(`Go to ${doms()[di].name}`);
     if (Conv.pending && Conv.chips.allowJump) Conv.pending.resolve({ jump: di });
     else startFlow(di);   // abandon the open question and restart the flow at that domain
   }
@@ -146,8 +159,15 @@ Views.assistant = (function () {
   }
   async function sayStatus() {
     const o = Store.overall();
-    const blockers = Store.applicableReqs().filter(r => r.level === 'shall' && Store.status(r.id) !== 'met').length;
-    await say(`Progress: **${o.counts.met} of ${o.total}** applicable requirements met, ${o.counts.partial} partially met, ${o.counts.gap} gaps, ${o.counts.review} needing review, ${o.counts.pending} awaiting evidence and ${o.counts.todo} not started. **${blockers}** mandatory requirements are not yet met.`);
+    const blockers = Store.applicableReqs().filter(r => Store.mandatory(r) && !['met', 'na'].includes(Store.status(r.id))).length;
+    await say(`Progress: **${o.counts.met} of ${o.total}** applicable ${trust() ? 'checklist items' : 'requirements'} met, ${o.counts.partial} partially met, ${o.counts.gap} gaps, ${o.counts.review} needing review, ${o.counts.pending} awaiting evidence and ${o.counts.todo} not started. **${blockers}** mandatory ${trust() ? 'items are' : 'requirements are'} not yet met.` + (trust() ? ' ' + tierLine() : ''));
+  }
+  // one-line Cyber Trust tier position (§4.9.3)
+  function tierLine() {
+    const T = Store.target(), v = Store.tierVerdict(T.id), c = v.counts;
+    const res = v.verdict === 'pass' ? `That **meets the ${T.tier} rule**.` : v.verdict === 'open' ? `${plural(c.open, 'statement')} still open.`
+      : T.rank === 1 ? 'Supporter needs every statement answered “Yes”.' : `To certify there must be no “No” answers and fewer than 20% “Not applicable”.`;
+    return `For **Cyber Trust ${T.tier}**: ${c.yes} of ${v.n} preparedness statements are “Yes”, ${c.no} “No”, ${c.na} “Not applicable” (${v.pctNa}%) and ${c.open} open. ${res}`;
   }
 
   /* ---------------------------- evidence handling ---------------------------- */
@@ -184,9 +204,13 @@ Views.assistant = (function () {
     const T = Engine.TYPES[rec.typeId];
     const reqIds = [...new Set(rec.checks.map(c => c.req))];
     const met = reqIds.filter(id => Store.status(id) === 'met');
-    const here = Conv.cursor && KB.domains[Conv.cursor.d];
+    if (!reqIds.length && T.tier && !KB.domainInTarget(UI.domain(T.domain), Store.profile)) {
+      await say(`This looks like a **${T.name.toLowerCase()}** (${rec.conf}% confidence). That’s evidence for **Cyber Trust ${KB.TIER_NAME[T.tier]}** and above, but your target is **${Store.target().name}**, so I haven’t checked it. It stays on file; change the target in the organisation profile to use it.`);
+      return;
+    }
+    const here = Conv.cursor && doms()[Conv.cursor.d];
     let t = `This looks like a **${T.name.toLowerCase()}** (${rec.conf}% confidence, read with ${rec.method}). I checked it against **${plural(reqIds.length, 'requirement')}**`;
-    if (here && T.domain !== here.id) t += ` in ${UI.domain(T.domain).name}`;
+    if (here && T.domain !== here.id && KB.domainInTarget(UI.domain(T.domain), Store.profile)) t += ` in ${UI.domain(T.domain).name}`;
     t += met.length ? `. Verified as met: ${met.map(x => `**${x}**`).join(', ')}.` : '.';
     await say(t);
     if (req && !reqIds.includes(req.id)) await say(`Note: this document doesn’t evidence **${req.id}** (${req.title.toLowerCase()}). For that I’d still need: ${req.evidence[0].toLowerCase()}.`);
@@ -248,9 +272,7 @@ Views.assistant = (function () {
       }
     }
   }
-  function whyText(req) {
-    return `${req.explain} ${req.level === 'shall' ? 'This is a **mandatory requirement** (“shall”), so an open gap blocks certification.' : 'This is a **recommendation** (“should”). It won’t block certification, but assessors may record it as an observation.'}`;
-  }
+  function whyText(req) { return `${req.explain} ${levelText(req)}`; }
 
   /* ------------------------------ requirement Q&A ------------------------------ */
   async function askReq(req, runStart) {
@@ -268,12 +290,24 @@ Views.assistant = (function () {
     if (unk.length) q = `The evidence on file didn’t settle this one (${unk[0].msg.replace(/\.$/, '').toLowerCase()}). ${q}`;
     else if (a && a.status === 'pending') q = `Earlier you said evidence would follow. ${q}`;
     await say(q);
-    let opts = [YES, PARTIAL, NO, UNSURE, SKIP];
+    // Cyber Trust lets a statement be "Not applicable" with a justification (validated by the certification body).
+    // Supporter needs 100% "Yes", so the option is offered from Practitioner.
+    const naOk = Store.canNA(req) && Store.target().rank >= 2;
+    let opts = [YES, PARTIAL, NO].concat(naOk ? [NA] : [], [UNSURE, SKIP]);
     for (;;) {
       const r = await ask({ options: opts, allowText: true, allowUpload: true, allowJump: true, placeholder: 'Answer, ask a question, or attach evidence…' });
       if (r.jump != null) return r;
       if (r.file) { await handleUpload(r.file, { req }); return; }
       if (r.id === 'yes') return requestEvidence(req);
+      if (r.id === 'na') {
+        await say('Briefly, why doesn’t it apply to you? The certification body checks every justification, and “Not applicable” must stay under 20% of the statements.');
+        const n = await ask({ options: [{ id: 'back', label: 'Actually, it does apply' }], allowText: true, placeholder: 'e.g. “We don’t develop any software or websites”' });
+        if (n.id === 'back') { opts = opts.filter(o => o.id !== 'na'); await say('Okay. So, is it in place?'); continue; }
+        Store.answer(req.id, 'na', n.text, 'assistant');
+        const v = Store.tierVerdict(Store.target().id);
+        await say(`Recorded as **Not applicable**: “${n.text.replace(/\.$/, '')}”. That’s ${v.counts.na} of ${v.n} statements (${v.pctNa}%) marked not applicable so far${v.pctNa >= 20 ? '. **That’s at or above the 20% limit**, so the tier can’t be awarded until some of them are answered “Yes”' : ''}.`);
+        return;
+      }
       if (r.id === 'partial') {
         await say('Which part isn’t in place yet? A short note is enough. I’ll add it to the action plan.');
         const n = await ask({ options: [{ id: 'nonote', label: 'Skip the note' }], allowText: true });
@@ -283,7 +317,7 @@ Views.assistant = (function () {
       }
       if (r.id === 'no') {
         Store.answer(req.id, 'gap', 'Not in place', 'assistant');
-        await say(`Noted as a gap${req.level === 'shall' ? '. It’s **mandatory**, so it blocks certification until fixed' : ' (a recommendation, so not a blocker)'}. **To close it:** ${req.fix}`);
+        await say(`Noted as a gap${Store.mandatory(req) ? `. It’s **mandatory** for ${Store.target().short}, so it blocks certification until fixed` : ' (a recommendation, so not a blocker)'}. **To close it:** ${req.fix}`);
         return;
       }
       if (r.id === 'unsure') { await explain(req); opts = opts.filter(o => o.id !== 'unsure'); continue; }
@@ -301,7 +335,7 @@ Views.assistant = (function () {
     const step = tip && tip.retrieve[0];
     await say(`${req.explain}\n\n**Auditors usually accept:** ${req.evidence.join('; ')}.` +
       (step ? `\n\n**How to get it (${step.p}):** ${step.s}${step.c ? ` \`${step.c.length > 90 ? step.c.slice(0, 88) + '…' : step.c}\`` : ''}` : '') +
-      `\n\n${req.level === 'shall' ? 'This one is **mandatory**.' : 'This one is a **recommendation**.'} So, is it in place?`);
+      `\n\n${Store.mandatory(req) ? 'This one is **mandatory**' + (req.level === 'should' ? ` for ${Store.target().short}` : '') + '.' : 'This one is a **recommendation**.'} So, is it in place?`);
   }
 
   async function requestEvidence(req) {
@@ -330,16 +364,28 @@ Views.assistant = (function () {
 
   /* --------------------------------- domains --------------------------------- */
   async function runDomain(di) {
-    const d = KB.domains[di];
+    const d = doms()[di];
     const runStart = Date.now();
     Conv.cursor = { d: di }; persist();
     setCtx({ type: 'domain', id: d.id });
     const reqs = Store.applicableReqs(d.id);
-    const skipped = KB.requirements.filter(r => r.d === d.id && !Store.applicable(r));
+    // in the target, but switched off by a scope answer (cloud, BYOD, …)
+    const skipped = KB.requirements.filter(r => r.d === d.id && KB.inTarget(r, Store.profile) && !Store.applicable(r));
     card('domain', { domainId: d.id });
+    if (!reqs.length) {   // e.g. BYOD at Promoter when staff don't use personal devices
+      await say(`Nothing in **${d.name}** applies to your scope (${skipped.map(r => r.id).join(', ')} only ${skipped.length > 1 ? 'apply' : 'applies'} if ${skipped.map(r => ({ byod: 'staff use personal devices', dev: 'you develop software', cloud: 'you use cloud services', pd: 'you hold substantive personal data', ai: 'staff use AI tools' }[r.when] || 'in scope')).filter((x, i, a) => a.indexOf(x) === i).join(' or ')}). ${trust() ? 'For Cyber Trust it counts as “Not applicable”, which the certification body validates.' : ''} Skipping it.`);
+      return;
+    }
     await say(d.why + (skipped.length ? ` (${skipped.map(r => r.id).join(', ')} ${skipped.length > 1 ? 'don’t' : 'doesn’t'} apply to your scope.)` : ''));
 
-    const entry = Object.entries(Engine.TYPES).find(([, t]) => t.domain === d.id);
+    // the evidence type for this domain; domains without their own (e.g. Governance) use the one most of their items cite
+    let entry = Object.entries(Engine.TYPES).find(([, t]) => t.domain === d.id);
+    if (!entry) {
+      const tally = {};
+      reqs.forEach(r => (r.docs || []).forEach(k => { tally[k] = (tally[k] || 0) + 1; }));
+      const best = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+      if (best && tally[best] >= Math.ceil(reqs.length / 2)) entry = [best, Engine.TYPES[best]];
+    }
     if (entry) {
       const [tid, T] = entry;
       const have = [...Store.state.docs].reverse().find(x => x.typeId === tid);
@@ -381,17 +427,37 @@ Views.assistant = (function () {
 
   /* ---------------------------------- flow ---------------------------------- */
   async function intro() {
-    await say(`Hi, I’m **AuditPilot**. I’ll guide you through the **CSA Cyber Essentials mark** (2025 edition): ${KB.requirements.length} requirements across 9 domains. For each one I’ll explain what’s needed, ask for evidence, check what you upload and tell you what’s still missing.`);
+    await say(`Hi, I’m **AuditPilot**. I’ll guide you through CSA cybersecurity certification: the **Cyber Essentials mark** (9 domains) or the **Cyber Trust mark** at the Supporter, Practitioner or Promoter tier (10 to 19 domains). For each requirement I’ll explain what’s needed, ask for evidence, check what you upload and tell you what’s still missing.`);
+  }
+  // which mark the organisation is preparing for
+  async function askTarget() {
+    const cur = Store.target();
+    await say(`Which certification are you preparing for? It’s currently set to **${cur.name}**.`);
+    const opts = KB.targets.map(t => ({ id: 't:' + t.id, label: t.rank ? `Cyber Trust ${t.tier} (${t.domains} domains)` : `Cyber Essentials (${t.domains} domains)`, t }));
+    opts.push({ id: 'why', label: 'Help me choose', icon: 'help' });
+    for (;;) {
+      const r = await ask({ options: opts });
+      if (r.id === 'why') {
+        await say(KB.targets.map(t => `• **${t.name}**: ${t.who} ${t.rule}`).join('\n') + `\n\nCyber Trust tiers are cumulative, so Practitioner includes every Supporter statement. ${KB.notModelled.map(x => x.name).join(' and ')} aren’t covered by this prototype.`);
+        opts.splice(opts.findIndex(o => o.id === 'why'), 1);
+        continue;
+      }
+      if (r.opt && r.opt.t) {
+        if (r.opt.t.id !== cur.id) Store.setProfile({ target: r.opt.t.id });
+        return r.opt.t;
+      }
+    }
   }
   async function scoping() {
     setCtx({ type: 'scope' });
     await say('First, a few quick questions to work out which requirements apply to you.');
+    const T = await askTarget();
     const p = Store.profile;
     await say(`I have **${p.org}** set as the organisation (a fictional demo telco). Is that right? You can also type your organisation’s name.`);
     let r = await ask({ options: [{ id: 'demo', label: 'Use the demo profile (fast)' }, { id: 'yes', label: 'Yes, answer the scope questions' }], allowText: true });
     if (r.id === 'demo') {
-      Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true }));
-      await say('Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**.');
+      Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true, target: T.id }));
+      await say(`Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**${T.rank === 3 ? ', develops software **yes**' : ''}.`);
     } else {
       if (r.text && !intentOf(r.text)) { Store.setProfile({ org: r.text }); await say(`Thanks, I’ll use **${r.text}**.`); }
       const yn = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
@@ -401,6 +467,8 @@ Views.assistant = (function () {
         ['pd', 'Do you hold a substantive amount of personal data (e.g. customer NRIC, contact or billing details) where a breach would be of significant scale?'],
         ['ai', 'Do staff use AI tools such as ChatGPT or Copilot for work?'],
       ];
+      // Promoter's secure development domain applies only to organisations that build software
+      if (T.rank >= 3) qs.push(['dev', 'Do you develop any software, websites, scripts or integrations in-house or through contractors?']);
       const upd = {};
       for (const [k, q] of qs) {
         await say(q);
@@ -409,10 +477,14 @@ Views.assistant = (function () {
       }
       Store.setProfile(Object.assign(upd, { scoped: true }));
     }
-    const all = KB.requirements, app = Store.applicableReqs();
-    const na = all.filter(x => !Store.applicable(x));
+    const inT = KB.requirements.filter(x => KB.inTarget(x, Store.profile)), app = Store.applicableReqs();
+    const na = inT.filter(x => !Store.applicable(x));
+    const mand = app.filter(Store.mandatory).length;
     card('scope', {});
-    await say(`Based on that, **${app.length} of ${all.length}** requirements apply: ${app.filter(x => x.level === 'shall').length} mandatory and ${app.filter(x => x.level === 'should').length} recommended.${na.length ? ` I’ll skip ${na.map(x => x.id).join(', ')} because they don’t match your scope.` : ''} Operational technology (OT) is outside this prototype’s scope.\n\nWe’ll go domain by domain. You can answer in your own words, attach evidence at any point, or jump between domains on the left.`);
+    const what = trust()
+      ? `For **Cyber Trust ${T.tier}**, **${app.length}** checklist items apply across ${doms().length} areas: ${mand} mandatory${app.length - mand ? ` and ${app.length - mand} recommended` : ''}. They answer **${Store.tierVerdict(T.id).n} preparedness statements**. ${T.rule}`
+      : `Based on that, **${app.length} of ${inT.length}** requirements apply: ${mand} mandatory and ${app.length - mand} recommended.`;
+    await say(`${what}${na.length ? ` I’ll skip ${na.map(x => x.id).join(', ')} because they don’t match your scope.` : ''} Operational technology (OT) is outside this prototype’s scope.\n\nWe’ll go domain by domain. You can answer in your own words, attach evidence at any point, or jump between domains on the left.`);
     r = await ask({ options: [{ id: 'go', label: 'Let’s start', icon: 'arrow' }] });
   }
 
@@ -420,10 +492,12 @@ Views.assistant = (function () {
     Conv.done = true; persist();
     setCtx({ type: 'intro' });
     const o = Store.overall();
-    const blockers = Store.applicableReqs().filter(r => r.level === 'shall' && Store.status(r.id) !== 'met');
+    const blockers = Store.applicableReqs().filter(r => Store.mandatory(r) && !['met', 'na'].includes(Store.status(r.id)));
+    const items = trust() ? 'checklist item' : 'requirement';
     card('final', {});
-    await say(`${o.counts.todo ? `That’s the end of the walkthrough, with ${plural(o.counts.todo, 'requirement')} not started yet.` : 'That’s all nine domains.'} **${o.counts.met} of ${o.total}** applicable requirements are met. ` +
-      (blockers.length ? `**${plural(blockers.length, 'mandatory requirement')}** still block certification: ${blockers.slice(0, 8).map(b => `**${b.id}**`).join(', ')}${blockers.length > 8 ? '…' : ''}. The readiness report lists each one with its remediation.` : 'Every mandatory requirement is met, so you’re ready to approach a certification body.'));
+    await say(`${o.counts.todo ? `That’s the end of the walkthrough, with ${plural(o.counts.todo, items)} not started yet.` : `That’s all ${doms().length} domains.`} **${o.counts.met} of ${o.total}** applicable ${items}s are met. ` +
+      (trust() ? tierLine() + ' ' : '') +
+      (blockers.length ? `**${plural(blockers.length, 'mandatory ' + items)}** still block certification: ${blockers.slice(0, 8).map(b => `**${b.id}**`).join(', ')}${blockers.length > 8 ? '…' : ''}. The readiness report lists each one with its remediation.` : `Every mandatory ${items} is met, so you’re ready to approach a certification body.`));
     return ask({ options: [{ id: 'report', label: 'Open the readiness report', icon: 'chart', href: '#/report' }, { id: 'verify', label: 'Review evidence', icon: 'search', href: '#/verify' }], allowJump: true, allowUpload: true });
   }
 
@@ -431,28 +505,30 @@ Views.assistant = (function () {
     Conv.running = true; renderNav();
     try {
       if (!Conv.log.length) await intro();
-      else if (at == null) await say(`Welcome back! ${Conv.done ? 'You’ve reached the end of the walkthrough. Pick a domain on the left to revisit it, or attach more evidence.' : `Let’s pick up at **${KB.domains[(Conv.cursor && Conv.cursor.d) || 0].name}**.`}`);
+      else if (at == null) await say(`Welcome back! ${Conv.done ? 'You’ve reached the end of the walkthrough. Pick a domain on the left to revisit it, or attach more evidence.' : `Let’s pick up at **${(doms()[(Conv.cursor && Conv.cursor.d) || 0] || doms()[0]).name}** (target: ${Store.target().name}).`}`);
       if (!Store.profile.scoped) await scoping();
       if (Conv.done && at == null) { Conv.running = false; renderNav(); return; }
       Conv.done = false;
       let di = at != null ? at : (Conv.cursor ? Conv.cursor.d : 0);
+      if (di >= doms().length) di = 0;   // the target changed and has fewer domains
       for (;;) {
-        while (di < KB.domains.length) {
+        while (di < doms().length) {
           const r = await runDomain(di);
           if (r && r.jump != null) { di = r.jump; continue; }
           di++;
-          if (di >= KB.domains.length) break;
-          const nxt = KB.domains[di];
+          if (di >= doms().length) break;
+          const nxt = doms()[di];
           Conv.cursor = { d: di }; persist();
           const r2 = await ask({ options: [{ id: 'go', label: `Continue to ${nxt.name}`, icon: 'arrow' }, { id: 'report', label: 'View readiness report', icon: 'chart', href: '#/report' }], allowJump: true, allowUpload: true });
           if (r2.jump != null) { di = r2.jump; continue; }
           if (r2.file) { await handleUpload(r2.file, {}); }
         }
         // domains the user jumped past still have unanswered requirements: offer to go back
-        const unvisited = KB.domains.map((d, i) => i).filter(i => Store.applicableReqs(KB.domains[i].id).some(r => Store.status(r.id) === 'todo'));
+        const D = doms();
+        const unvisited = D.map((d, i) => i).filter(i => Store.applicableReqs(D[i].id).some(r => Store.status(r.id) === 'todo'));
         if (unvisited.length) {
-          await say(`That was the last domain, but ${plural(unvisited.length, 'domain')} still ${unvisited.length === 1 ? 'has' : 'have'} requirements we haven’t covered: ${unvisited.map(i => `**${KB.domains[i].name}**`).join(', ')}.`);
-          const r = await ask({ options: [{ id: 'back', label: `Go to ${KB.domains[unvisited[0]].name}`, icon: 'arrow' }, { id: 'finish', label: 'Finish for now' }], allowJump: true, allowUpload: true });
+          await say(`That was the last domain, but ${plural(unvisited.length, 'domain')} still ${unvisited.length === 1 ? 'has' : 'have'} requirements we haven’t covered: ${unvisited.map(i => `**${D[i].name}**`).join(', ')}.`);
+          const r = await ask({ options: [{ id: 'back', label: `Go to ${D[unvisited[0]].name}`, icon: 'arrow' }, { id: 'finish', label: 'Finish for now' }], allowJump: true, allowUpload: true });
           if (r.file) await handleUpload(r.file, {});
           if (r.jump != null || r.id === 'back') { di = r.jump != null ? r.jump : unvisited[0]; continue; }
         }
@@ -479,7 +555,8 @@ Views.assistant = (function () {
         const T = d.typeId && Engine.TYPES[d.typeId];
         const open = [...new Set(d.checks.map(c => c.req))]
           .filter(id => !['met', 'na'].includes(Store.status(id)) && Store.checksFor(id).some(c => c.r !== 'pass'));
-        if (T) Conv.cursor = { d: KB.domains.findIndex(x => x.id === T.domain) };
+        const di = T ? doms().findIndex(x => x.id === T.domain) : -1;
+        if (di >= 0) Conv.cursor = { d: di };
         card('evidence', { docId });
         if (!open.length) await say(`Nothing is open for **${d.name}** any more. Every requirement it covers is met or already answered.`);
         else {
@@ -532,11 +609,11 @@ Views.assistant = (function () {
       case 'text': body = `<div class="bubble">${md(m.text)}</div>`; break;
       case 'req': {
         const r = byId[m.reqId]; if (!r) return '';
-        body = `<div class="req-card"><div class="req-card-top"><span class="req-id">${r.id}</span><span class="clause">${esc(r.clause)}</span>${UI.levelTag(r.level)}</div><div class="req-card-t">${esc(r.title)}</div></div>`; break;
+        body = `<div class="req-card"><div class="req-card-top"><span class="req-id">${r.id}</span><span class="clause">${esc(r.clause)}</span>${UI.levelTag(r)}</div><div class="req-card-t">${esc(r.title)}</div></div>`; break;
       }
       case 'domain': {
         const d = UI.domain(m.domainId); const s = Store.domainStats(d.id);
-        body = `<div class="dom-banner"><div class="dom-ic">${icon(d.icon)}</div><div><small>${esc(d.ce)}</small><b>${esc(d.name)}</b><span>${s.total} requirements apply · ${s.shallTotal} mandatory</span></div></div>`; break;
+        body = `<div class="dom-banner"><div class="dom-ic">${icon(d.icon)}</div><div><small>${esc(UI.domainRef(d))}</small><b>${esc(d.name)}</b><span>${plural(s.total, trust() ? "item" : "requirement")} apply · ${s.shallTotal} mandatory</span></div></div>`; break;
       }
       case 'dsummary': {
         const d = UI.domain(m.domainId); const reqs = Store.applicableReqs(d.id);
@@ -546,13 +623,17 @@ Views.assistant = (function () {
       case 'scope': {
         const p = Store.profile;
         const f = (k, l) => `<span class="scope-f ${p[k] ? 'on' : ''}">${icon(p[k] ? 'check' : 'minus')}${l}</span>`;
-        const app = Store.applicableReqs();
-        body = `<div class="sum-card"><div class="sum-h">${icon('building')}<b>${esc(p.org)}</b></div><div class="scope-fs">${f('cloud', 'Cloud')}${f('byod', 'BYOD')}${f('pd', 'Substantive personal data')}${f('ai', 'AI tools')}</div>
-          <div class="scope-n"><div><b>${app.length}</b><small>apply</small></div><div><b>${app.filter(r => r.level === 'shall').length}</b><small>mandatory</small></div><div><b>${app.filter(r => r.level === 'should').length}</b><small>recommended</small></div><div><b>${KB.requirements.length - app.length}</b><small>not applicable</small></div></div></div>`; break;
+        const app = Store.applicableReqs(), T = Store.target();
+        const mand = app.filter(Store.mandatory).length;
+        const na = KB.requirements.filter(r => KB.inTarget(r, p)).length - app.length;
+        body = `<div class="sum-card"><div class="sum-h">${icon('building')}<b>${esc(p.org)}</b>${T.rank ? UI.tierTag(T.id) : '<span class="lvl ce">CE</span>'}</div>
+          <div class="scope-fs"><span class="scope-f on">${icon('award')}${esc(T.name)}</span>${f('cloud', 'Cloud')}${f('byod', 'BYOD')}${f('pd', 'Substantive personal data')}${f('ai', 'AI tools')}${T.rank >= 3 ? f('dev', 'Develops software') : ''}</div>
+          <div class="scope-n"><div><b>${app.length}</b><small>apply</small></div><div><b>${mand}</b><small>mandatory</small></div><div><b>${app.length - mand}</b><small>recommended</small></div>${T.rank ? `<div><b>${Store.tierVerdict(T.id).n}</b><small>statements</small></div>` : `<div><b>${na}</b><small>not applicable</small></div>`}</div></div>`; break;
       }
       case 'final': {
-        const o = Store.overall();
-        body = `<div class="sum-card final">${UI.ring(o.pct, 64, 7, 'met')}<div><b>${o.counts.met} of ${o.total} requirements met</b>${UI.stackBar(o.counts, o.total, 'Overall')}<small>${o.evidence} evidence files verified</small></div></div>`; break;
+        const o = Store.overall(), T = Store.target();
+        const v = T.rank ? Store.tierVerdict(T.id) : null;
+        body = `<div class="sum-card final">${UI.ring(v ? Math.round(v.pctYes) : o.pct, 64, 7, v ? 'statements Yes' : 'met')}<div><b>${v ? `${v.counts.yes} of ${v.n} ${esc(T.tier)} statements “Yes”` : `${o.counts.met} of ${o.total} requirements met`}</b>${UI.stackBar(o.counts, o.total, 'Overall')}<small>${v ? `${v.counts.no} No · ${v.counts.na} N/A · ${v.counts.open} open · ` : ''}${o.evidence} evidence files verified</small></div></div>`; break;
       }
       case 'evidence': body = evidenceCard(m.docId); break;
       default: return '';
@@ -563,7 +644,7 @@ Views.assistant = (function () {
   function evidenceCard(id) {
     const d = Store.state.docs.find(x => x.id === id);
     if (!d) return '<div class="bubble muted">Evidence file removed.</div>';
-    const shown = (d.fields || []).filter(f => f.value !== '—' && f.value !== 'Not found').slice(0, 5);
+    const shown = (d.fields || []).filter(f => f.value !== '—' && f.value !== 'Not found' && (trust() || !f.ct)).slice(0, 5);
     return `<div class="ev-card">
       <div class="ev-top">${d.thumb ? `<img class="ev-thumb" src="${d.thumb}" alt="">` : `<div class="ev-thumb ph">${icon(d.kind === 'image' ? 'image' : 'file')}</div>`}
         <div class="ev-meta"><b>${esc(d.name)}</b><small>${esc(UI.docTypeName(d))}${d.typeId ? ` · ${d.conf}% confidence` : ''}</small><small>${icon('search')} ${esc(d.method || '')}${d.ocrConf ? ` · OCR ${d.ocrConf}%` : ''}</small></div></div>
@@ -619,11 +700,14 @@ Views.assistant = (function () {
   }
   function renderNav() {
     const n = $('#asst-nav'); if (!n) return;
-    const o = Store.overall();
+    const o = Store.overall(), T = Store.target();
+    const v = T.rank ? Store.tierVerdict(T.id) : null;
     const cur = Conv.cursor ? Conv.cursor.d : -1;
-    n.innerHTML = `<div class="an-score">${UI.ring(o.pct, 58, 6, 'met')}<div><b>${o.counts.met} of ${o.total}</b><small>requirements met</small><small>${o.evidence} evidence file${o.evidence === 1 ? '' : 's'}</small></div></div>
-      <div class="an-h">Domains</div>
-      <ul class="an-list">${KB.domains.map((d, i) => {
+    const sub = $('#chat-sub');   // the target can change mid-conversation (scoping, profile)
+    if (sub) sub.textContent = `${T.rank ? 'CSA Cyber Trust mark · ' + T.tier : 'CSA Cyber Essentials mark'} · ${Store.profile.org}`;
+    n.innerHTML = `<div class="an-score">${v ? UI.ring(Math.round(v.pctYes), 58, 6, 'statements Yes') : UI.ring(o.pct, 58, 6, 'met')}<div>${v ? `<b>${v.counts.yes} of ${v.n}</b><small>${esc(T.tier)} statements “Yes”</small>` : `<b>${o.counts.met} of ${o.total}</b><small>requirements met</small>`}<small>${o.evidence} evidence file${o.evidence === 1 ? '' : 's'}</small></div></div>
+      <div class="an-h">Domains <span class="an-tgt">${T.rank ? UI.tierTag(T.id) : '<span class="lvl ce">CE</span>'}</span></div>
+      <ul class="an-list">${doms().map((d, i) => {
         const s = Store.domainStats(d.id);
         return `<li><button class="an-item${i === cur ? ' cur' : ''}" data-d="${i}"><span class="an-ic">${icon(d.icon)}</span><span class="an-t">${esc(d.name)}<span class="an-bar">${UI.stackBar(s.counts, s.total, d.name)}</span></span><span class="an-n">${s.counts.met}/${s.total}</span></button></li>`;
       }).join('')}</ul>
@@ -644,7 +728,7 @@ Views.assistant = (function () {
       const a = Store.state.answers[r.id];
       const tip = libraryTip(r);
       el.innerHTML = `<div class="ctx-sec"><div class="ctx-dom">${icon(d.icon)} ${esc(d.name)}</div>
-          <div class="req-card-top"><span class="req-id">${r.id}</span><span class="clause">${esc(r.clause)}</span>${UI.levelTag(r.level)}</div>
+          <div class="req-card-top"><span class="req-id">${r.id}</span><span class="clause">${esc(r.clause)}</span>${UI.levelTag(r)}</div>
           <h3>${esc(r.title)}</h3>${UI.statusPill(Store.status(r.id))}</div>
         <div class="ctx-sec"><h4>In plain language</h4><p>${esc(r.explain)}</p></div>
         <div class="ctx-sec"><h4>Evidence auditors accept</h4><ul class="dots">${r.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>
@@ -654,13 +738,14 @@ Views.assistant = (function () {
         <div class="ctx-sec"><h4>If it’s a gap</h4><p class="small">${esc(r.fix)}</p></div>`;
     } else if (c.type === 'domain') {
       const d = UI.domain(c.id); const s = Store.domainStats(d.id);
-      el.innerHTML = `<div class="ctx-sec"><div class="ctx-dom">${icon(d.icon)} ${esc(d.ce)}</div><h3>${esc(d.name)}</h3><p>${esc(d.summary)}</p>${UI.stackBar(s.counts, s.total, d.name)}</div>
-        <div class="ctx-sec"><h4>Requirements</h4><ul class="ctx-reqs">${KB.requirements.filter(r => r.d === d.id).map(r => `<li><span class="req-id">${r.id}</span><span>${esc(r.title)}</span>${UI.statusPill(Store.status(r.id), true)}</li>`).join('')}</ul></div>`;
+      el.innerHTML = `<div class="ctx-sec"><div class="ctx-dom">${icon(d.icon)} ${esc(UI.domainRef(d))}</div><h3>${esc(d.name)}</h3><p>${esc(d.summary)}</p>${UI.stackBar(s.counts, s.total, d.name)}</div>
+        <div class="ctx-sec"><h4>Requirements</h4><ul class="ctx-reqs">${KB.requirements.filter(r => r.d === d.id && KB.inTarget(r, Store.profile)).map(r => `<li><span class="req-id">${r.id}</span><span>${esc(r.title)}</span>${UI.statusPill(Store.status(r.id), true)}</li>`).join('')}</ul></div>`;
     } else if (c.type === 'scope') {
-      el.innerHTML = `<div class="ctx-sec"><h3>${icon('building')} Scoping</h3><p>The scope questions decide which clauses apply. Cloud, BYOD, personal data and AI each switch on extra requirements, as in Annex A of the standard.</p></div>
-        <div class="ctx-sec"><h4>What changes with scope</h4><ul class="dots"><li><b>Cloud:</b> cloud assets in the inventory, SaaS backups, cloud incident scenarios</li><li><b>BYOD:</b> protecting company data on personal devices, mobile anti-malware</li><li><b>Personal data:</b> data flow diagram, encryption at rest and in transit</li><li><b>AI:</b> AI hygiene guidance and AI incident scenarios</li></ul></div>`;
+      el.innerHTML = `<div class="ctx-sec"><h3>${icon('building')} Scoping</h3><p>The target decides which standard and tier you’re assessed against. The scope questions then decide which clauses apply: cloud, BYOD, personal data and AI each switch on extra requirements, as in Annex A of the Cyber Essentials standard.</p></div>
+        <div class="ctx-sec"><h4>Certification targets</h4><ul class="dots">${KB.targets.map(t => `<li><b>${esc(t.name)}</b> (${t.domains} domains): ${esc(t.rule)}</li>`).join('')}</ul></div>
+        <div class="ctx-sec"><h4>What changes with scope</h4><ul class="dots"><li><b>Cloud:</b> cloud assets in the inventory, SaaS backups, cloud incident scenarios</li><li><b>BYOD:</b> protecting company data on personal devices, mobile anti-malware${Store.target().rank >= 3 ? ', and the Promoter BYOD policy' : ''}</li><li><b>Personal data:</b> data flow diagram, encryption at rest and in transit</li><li><b>AI:</b> AI hygiene guidance and AI incident scenarios</li>${Store.target().rank >= 3 ? '<li><b>Software development:</b> the Promoter secure development standard (B.14)</li>' : ''}</ul></div>`;
     } else {
-      el.innerHTML = `<div class="ctx-sec"><h3>${icon('spark')} How this works</h3><p>The assistant goes through the nine audit domains. For each requirement it explains what’s needed, asks whether it’s in place, requests evidence and verifies uploads automatically.</p></div>
+      el.innerHTML = `<div class="ctx-sec"><h3>${icon('spark')} How this works</h3><p>The assistant goes through the ${doms().length} audit domains of your target (${esc(Store.target().name)}). For each requirement it explains what’s needed, asks whether it’s in place, requests evidence and verifies uploads automatically.</p></div>
         <div class="ctx-sec"><h4>Tips</h4><ul class="dots"><li>Use the <b>sample evidence</b> buttons to see verification without your own files.</li><li>Drag PDFs or screenshots onto the chat at any time.</li><li>Type <b>status</b> for progress, or <b>help</b>.</li><li>Context for the current requirement appears in this panel.</li></ul></div>`;
     }
   }
@@ -670,7 +755,7 @@ Views.assistant = (function () {
     app.innerHTML = `<div class="asst">
       <aside class="asst-nav" id="asst-nav"></aside>
       <section class="asst-chat" id="chat">
-        <div class="chat-head"><div><b>${icon('spark')} Guided assessment</b><small>CSA Cyber Essentials mark · ${esc(Store.profile.org)}</small></div><a class="btn ghost sm" href="#/report">${icon('chart')} Report</a></div>
+        <div class="chat-head"><div><b>${icon('spark')} Guided assessment</b><small id="chat-sub">${esc(Store.target().rank ? 'CSA Cyber Trust mark · ' + Store.target().tier : 'CSA Cyber Essentials mark')} · ${esc(Store.profile.org)}</small></div><a class="btn ghost sm" href="#/report">${icon('chart')} Report</a></div>
         <div class="chat-log" id="log"></div>
         <div class="chat-chips" id="chips"></div>
         <form class="chat-input" id="chat-form" autocomplete="off">

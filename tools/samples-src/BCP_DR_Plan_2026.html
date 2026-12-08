@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Business Continuity and Disaster Recovery Plan 2026</title><link rel="stylesheet" href="_doc.css"></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>Office of the COO<br>Internal · Confidential</small></div>
+<h1>Business Continuity and Disaster Recovery Plan</h1>
+<p class="sub">Version 2.0 · Owner: Chief Operating Officer · Last reviewed: 9 Sep 2026 · Approved by: Management Committee</p>
+
+<h2>1. Critical systems and recovery targets</h2>
+<p class="kv"><b>Business impact analysis (BIA):</b> completed 2 Sep 2026 with all department heads</p>
+<table>
+<tr><th>System</th><th>Business process</th><th>RTO</th><th>RPO</th><th>Redundancy</th></tr>
+<tr><td>Mobile core network</td><td>Voice and data services</td><td>1 hour</td><td>0 minutes</td><td>Active-active across 2 data centres</td></tr>
+<tr><td>Subscriber CRM database</td><td>Customer service, provisioning</td><td>4 hours</td><td>15 minutes</td><td>2-node cluster, replica at DR site</td></tr>
+<tr><td>Identity (domain controllers)</td><td>Log-on to all systems</td><td>4 hours</td><td>1 hour</td><td>2 at HQ, 1 at DR site</td></tr>
+<tr><td>Microsoft 365</td><td>Email and collaboration</td><td>8 hours</td><td>1 hour</td><td>Provider-managed, multi-region</td></tr>
+<tr><td>Billing ERP</td><td>Billing and collections</td><td>24 hours</td><td>4 hours</td><td>None: single server (HL-SV-ERP01)</td></tr>
+</table>
+<p class="kv"><b>RTO:</b> recovery time objective · <b>RPO:</b> recovery point objective (maximum data loss)</p>
+
+<h2>2. Redundancy and failover</h2>
+<p class="kv"><b>Last DR test:</b> 18 Jun 2026, CRM failover to the DR site, recovered in 3 h 10 min (within RTO)</p>
+<p class="kv"><b>Redundancy procedure:</b> RP-04 covers replication monitoring, failover and failback</p>
+<p class="kv"><b>Testing:</b> failover tested quarterly by IT Operations; full DR exercise once a year</p>
+<p class="kv"><b>Alternate site:</b> DR data centre (warm standby), 25 km from HQ</p>
+
+<h2>3. Crisis management</h2>
+<p class="kv"><b>Crisis team:</b> COO (lead), CTO, Head of IT Security, Corporate Communications</p>
+<p class="kv"><b>Activation:</b> any outage expected to exceed the RTO of a critical system</p>
+<p class="kv"><b>Open action:</b> business case for a standby ERP server to be presented in Q1 2027</p>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>

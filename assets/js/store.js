@@ -9,7 +9,8 @@ window.Store = (function () {
     org: 'Harbourline Telecom Pte. Ltd.',
     sector: 'Telecommunications',
     size: '250–1,000 employees',
-    cloud: true, byod: false, pd: true, ai: true, ot: false,
+    cloud: true, byod: false, pd: true, ai: true, ot: false, dev: true,
+    target: 'ce',            // 'ce' = Cyber Essentials; 'supporter' | 'practitioner' | 'promoter' = Cyber Trust tier
     refDate: '2026-12-07',
     scoped: false,
   };
@@ -26,7 +27,10 @@ window.Store = (function () {
 
   function fresh() { return { v: 1, profile: Object.assign({}, DEMO_PROFILE), docs: [], answers: {}, chat: null }; }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) { /* ignore */ }
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.v === 1) { s.profile = Object.assign({ target: 'ce', dev: true }, s.profile); return s; }   // saved before tiers existed
+    } catch (e) { /* ignore */ }
     return null;
   }
   let state = load() || fresh();
@@ -49,8 +53,22 @@ window.Store = (function () {
   const ref = () => new Date(state.profile.refDate + 'T00:00:00Z');
   const ctx = () => ({ profile: state.profile, ref: ref() });
 
-  function applicable(req) { return !req.when || !!state.profile[req.when]; }
+  /* ------------------- certification target (CE or Cyber Trust tier) ------------------- */
+  const target = () => KB.target(state.profile);
+  const isTrust = () => target().rank > 0;
+  // in the selected target and the profile's scope (cloud, BYOD, …)
+  function applicable(req) { return KB.applies(req, state.profile); }
   function applicableReqs(domainId) { return KB.requirements.filter(r => (!domainId || r.d === domainId) && applicable(r)); }
+  const activeDomains = () => KB.domains.filter(d => KB.domainInTarget(d, state.profile));
+  // must be met to certify at the selected target:
+  //  - Cyber Essentials: every "shall" (§4.6)
+  //  - Cyber Trust: tier statements, CE "shall" items (B.x.1) and, from Practitioner, CE "should" items (B.x.2)
+  function mandatory(req) {
+    if (req.tier || req.level === 'shall') return true;
+    return target().rank >= 2 && KB.ceSecs(req).length > 0;
+  }
+  // Cyber Trust allows "Not applicable" with a justification (§4.9.3); Cyber Essentials uses the scope questions instead
+  const canNA = req => !!req.tier;
 
   // all check results (doc checks + cross-document checks), with superseding applied
   function evidenceChecks() {
@@ -93,12 +111,13 @@ window.Store = (function () {
   }
 
   function domainStats(domainId) {
-    const reqs = applicableReqs(domainId);
+    const all = applicableReqs(domainId);
+    const reqs = all.filter(r => status(r.id) !== 'na');   // answered "Not applicable" (Cyber Trust)
     const counts = { met: 0, partial: 0, gap: 0, review: 0, pending: 0, todo: 0 };
     for (const r of reqs) { const s = status(r.id); counts[s] = (counts[s] || 0) + 1; }
-    const shall = reqs.filter(r => r.level === 'shall');
+    const shall = reqs.filter(mandatory);
     return {
-      total: reqs.length, counts,
+      total: reqs.length, counts, naAnswered: all.length - reqs.length,
       shallTotal: shall.length,
       shallMet: shall.filter(r => status(r.id) === 'met').length,
       done: reqs.length - counts.todo,
@@ -107,8 +126,41 @@ window.Store = (function () {
   }
   function overall() {
     const s = domainStats(null);
-    const na = KB.requirements.length - s.total;
+    const na = KB.requirements.filter(r => KB.inTarget(r, state.profile)).length - s.total;
     return Object.assign(s, { na, evidence: state.docs.length });
+  }
+
+  /* --------------------- Cyber Trust tier verdict (§4.9.3) --------------------- */
+  const ANS = { met: 'yes', na: 'na', gap: 'no', partial: 'no', review: 'open', pending: 'open', todo: 'open' };
+  // a preparedness statement: Yes / No / N/A / open, from its requirement or (B.x.1, B.x.2) its Cyber Essentials items
+  function stmtResult(st) {
+    if (st.req) { const s = status(st.req); return { ans: ANS[s], status: s, reqs: [reqById[st.req]] }; }
+    const reqs = KB.requirements.filter(r => !r.tier && r.level === st.ce.level && KB.ceSecs(r).some(x => st.ce.secs.includes(x)) && applicable(r));
+    const sts = reqs.map(r => status(r.id)).filter(x => x !== 'na');
+    if (!sts.length) return { ans: 'na', status: 'na', reqs };
+    const has = x => sts.includes(x);
+    if (sts.every(x => x === 'met')) return { ans: 'yes', status: 'met', reqs };
+    if (has('gap') || has('partial')) return { ans: 'no', status: sts.every(x => x === 'gap') ? 'gap' : 'partial', reqs };
+    return { ans: 'open', status: has('review') ? 'review' : has('pending') ? 'pending' : 'todo', reqs };
+  }
+  function tierVerdict(tierId) {
+    const t = KB.targets.find(x => x.id === tierId);
+    const stmts = KB.trust.filter(s => KB.RANK[s.tier] <= t.rank).map(s => Object.assign({}, s, stmtResult(s)));
+    const n = stmts.length, c = { yes: 0, no: 0, na: 0, open: 0 };
+    stmts.forEach(s => { c[s.ans]++; });
+    const pct = k => n ? Math.round((c[k] / n) * 1000) / 10 : 0;
+    let verdict;
+    if (t.rank === 1) verdict = c.yes === n ? 'pass' : (c.no || c.na) ? 'fail' : 'open';   // Supporter: 100% Yes
+    else if (c.no || c.na / n >= 0.2) verdict = 'fail';                                     // any No, or N/A of 20% or more
+    else if (c.open) verdict = 'open';
+    else verdict = c.yes / n >= 0.8 ? 'pass' : 'fail';
+    return { tier: t, stmts, n, counts: c, pctYes: pct('yes'), pctNa: pct('na'), verdict };
+  }
+  // highest Cyber Trust tier, up to the selected target, whose rule is satisfied
+  function achievedTier() {
+    let best = null;
+    for (const t of KB.targets) if (t.rank > 0 && t.rank <= target().rank && tierVerdict(t.id).verdict === 'pass') best = t;
+    return best;
   }
 
   return {
@@ -116,6 +168,7 @@ window.Store = (function () {
     get state() { return state; },
     get profile() { return state.profile; },
     ctx, applicable, applicableReqs, status, checksFor, checks, domainStats, overall, reqById,
+    target, isTrust, activeDomains, mandatory, canNA, stmtResult, tierVerdict, achievedTier,
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     setProfile(p) {
       Object.assign(state.profile, p);

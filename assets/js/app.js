@@ -18,10 +18,13 @@
   }
 
   function topbar() {
-    const p = Store.profile, o = Store.overall();
+    const p = Store.profile, o = Store.overall(), T = Store.target();
+    document.getElementById('brand-tag').textContent = T.rank ? 'Cyber Trust · ' + T.tier : 'Cyber Essentials';
+    const v = T.rank ? Store.tierVerdict(T.id) : null;
     document.getElementById('topbar-right').innerHTML = `
       <button class="org-chip" id="org-chip" title="Organisation profile">${icon('building')}<span>${esc(p.org.replace(/ Pte\.? Ltd\.?/i, ''))}</span></button>
-      <a class="score-chip" href="#/report" title="Requirements met">${icon('shield')}<span>${o.counts.met}/${o.total} met</span></a>`;
+      ${v ? `<a class="score-chip" href="#/report" title="Cyber Trust ${esc(T.tier)}: preparedness statements answered Yes">${icon('award')}<span>${v.counts.yes}/${v.n} Yes</span></a>`
+        : `<a class="score-chip" href="#/report" title="Requirements met">${icon('shield')}<span>${o.counts.met}/${o.total} met</span></a>`}`;
     document.getElementById('org-chip').onclick = () => Views.profileModal();
   }
 

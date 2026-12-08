@@ -1,12 +1,16 @@
-# AuditPilot: Cyber Essentials audit assistant (FYP demo)
+# AuditPilot: Cyber Essentials and Cyber Trust audit assistant (FYP demo)
 
 A demonstration website for automating evidence collection and checking for the
-**CSA Cyber Essentials mark (2025 edition)**. It showcases two features:
+**CSA Cyber Essentials mark (2025 edition)** and the first three tiers of the
+**CSA Cyber Trust mark (2025 edition)**: Supporter, Practitioner and Promoter.
+It showcases two features:
 
-1. **AI-guided assessment** (`#/assistant`): a conversational assistant that scopes the
-   organisation, then walks through every applicable requirement in the nine audit domains.
-   It explains each clause, asks for specific evidence, verifies uploads on the spot, asks
-   follow-up questions about gaps and records the answer and remediation.
+1. **AI-guided assessment** (`#/assistant`): a conversational assistant that asks for the
+   certification target, scopes the organisation, then walks through every applicable
+   requirement and Cyber Trust statement in the target's domains. It explains each clause,
+   asks for specific evidence, verifies uploads on the spot, asks follow-up questions about
+   gaps and records the answer and remediation. Under Practitioner and Promoter it also accepts
+   "Not applicable" for Cyber Trust statements, with a justification.
 2. **Automated evidence verification** (`#/verify`): upload PDFs or screenshots. The engine
    extracts the text (pdf.js text layer, or Tesseract OCR for images), classifies the document,
    extracts fields (dates, percentages, counts, settings, each with its source line), evaluates
@@ -18,12 +22,37 @@ Supporting pages:
 - **Evidence library** (`#/library`): for each domain, the evidence auditors typically accept, how to
   retrieve it (including PowerShell commands), what assessors check, and common rejections.
 - **Readiness report** (`#/report`): verdict, certification blockers, recommendations, and the evidence index.
-  You can print it or export it as JSON.
+  Under a Cyber Trust target it adds a tier scorecard (Yes / No / N/A / open per tier against the
+  §4.9.3 rule) and the statement list. You can print it or export it as JSON.
 
-The demo organisation is **Harbourline Telecom Pte. Ltd., a fictional company**. It has nine
-sample documents with deliberate gaps, such as a missing deepfake module, overdue restore
-tests, admins without MFA, and 8-character passwords. You can change the company name and
-scope in the organisation profile (top-right chip).
+The demo organisation is **Harbourline Telecom Pte. Ltd., a fictional company**. It has 14
+sample documents with deliberate gaps: nine for Cyber Essentials (a missing deepfake module,
+overdue restore tests, admins without MFA, 8-character passwords, ...) and five more for the
+Cyber Trust tiers (WPS left on at two outlet routers, a billing system with no disaster
+recovery, CCTV only during business hours, a policy still in draft, open critical
+vulnerabilities). You can change the company name, target and scope in the organisation
+profile (top-right chip).
+
+## Targets and tiers
+
+Pick the target on the Overview page (**Targets** section), in the organisation profile or
+in the assistant's first question. Everything else (domains, requirements, evidence checks,
+the assistant's flow and the report verdict) follows the target.
+
+| Target | Domains | What is assessed | Sample evidence | Pass rule |
+|---|---|---|---|---|
+| Cyber Essentials | 9 | 61 requirements (44 "shall", 17 "should") | 9 files | every applicable "shall" met (§4.6) |
+| Cyber Trust · Supporter | 10 | 13 statements | 10 files (+ policy register) | 100% "Yes" (§4.9.3a) |
+| Cyber Trust · Practitioner | 13 | 38 statements (tiers 1–2) | 13 files (+ physical, network, BCP/DR) | no "No", N/A under 20%, "Yes" at least 80% (§4.9.3b–d) |
+| Cyber Trust · Promoter | 19 | 75 statements (tiers 1–3) | 14 files (+ vulnerability assessment) | same as Practitioner, over tiers 1–3 |
+
+- Tiers are cumulative: a Promoter assessment answers the Supporter and Practitioner statements too.
+- The Cyber Essentials sections map to Cyber Trust "composite" statements: B.x.1 needs every
+  "shall" of that section, B.x.2 every "should". So from Practitioner up, the Cyber Essentials
+  recommendations become mandatory.
+- The site shows 9 / 12 / 18 areas for the three tiers, because risk management (B.3) and
+  the regulatory part of B.5 are shown together.
+- Performer (21 domains) and Advocate (22 domains) are listed but not modelled.
 
 ## Run it
 
@@ -50,6 +79,8 @@ server.js                  dependency-free static server
 assets/css/styles.css      design system and page styles
 assets/js/kb.js            knowledge base: 9 domains, 61 requirements mapped to CE clauses,
                            evidence library, retrieval steps, audit tips
+assets/js/kb-trust.js      Cyber Trust targets, 9 extra domains, 59 statements, composite
+                           mapping to the CE sections, library additions
 assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
                            checks per document type, cross-document checks
 assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
@@ -87,6 +118,11 @@ the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
   When both exist, the more recent one wins.
 - Cross-document checks can override a single-document check. For example, end-of-support assets are
   covered by a risk acceptance in the risk register, as allowed by A.2.4(g).
+- A Cyber Trust statement is answered from its requirements: all met → **Yes**, any gap or partial
+  → **No**, otherwise **open**. A composite with no applicable requirement counts as **N/A**, and so does a
+  statement marked not applicable in the assistant.
+- A tier passes when its rule holds over all statements of that tier and the tiers below it. When
+  nothing has failed yet but some statements are still open, the report says the assessment is not finished.
 
 ## Scope and limitations
 
@@ -95,9 +131,10 @@ the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
   The verification rules would stay deterministic, so every result can be traced to a source line.
 - Field extraction is tuned to common report layouts, including the samples. Unfamiliar layouts may
   only be partly understood. Those requirements are flagged for review instead of being passed.
+- Only Supporter, Practitioner and Promoter are modelled; Performer and Advocate are not.
 - This is not affiliated with or endorsed by the Cyber Security Agency of Singapore. Requirement
-  wording is paraphrased from the public Cyber Essentials document. Check the current CSA
-  publication before relying on it.
+  wording is paraphrased from the public Cyber Essentials and Cyber Trust documents. Check the
+  current CSA publications before relying on them.
 
 ## Sources
 
@@ -105,3 +142,7 @@ the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
   <https://isomer-user-content.by.gov.sg/36/822679b6-320b-4dc2-8f07-3f694f9a53f7/20250307%20Cyber%20Essentials%20V202503.pdf>
 - CSA, Certification for the Cyber Essentials mark:
   <https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/cyber-essentials/certification-for-the-cyber-essentials-mark/>
+- CSA, *Cyber Trust* (2025 edition):
+  <https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf>
+- CSA, Cyber Trust mark:
+  <https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/cyber-trust/>

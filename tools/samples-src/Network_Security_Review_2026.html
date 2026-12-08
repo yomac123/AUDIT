@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Network Security Review 2026</title><link rel="stylesheet" href="_doc.css"></head>
+<body>
+<div class="lh"><div class="logo"><i></i>HARBOURLINE TELECOM</div><small>Network Engineering<br>Internal · Confidential</small></div>
+<h1>Network Security Review 2026</h1>
+<p class="sub">Review date: 22 Oct 2026 · Reviewed by: Network Engineering with the Head of IT Security · Next review: Oct 2027</p>
+
+<h2>1. Perimeter</h2>
+<p class="kv"><b>Perimeter firewall:</b> high-availability pair, stateful inspection with next-generation (NGFW) application control</p>
+<p class="kv"><b>Rule base review:</b> 186 rules reviewed; 14 obsolete rules removed</p>
+<p class="kv"><b>Insecure protocols:</b> Telnet and SNMPv1 disabled on all switches and routers</p>
+<p class="kv"><b>Remote access:</b> VPN with MFA only; no inbound RDP or SSH from the internet</p>
+
+<h2>2. Network access control</h2>
+<p class="kv"><b>Wired:</b> 802.1X port authentication on all HQ switch ports; unknown devices go to a quarantine network</p>
+<p class="kv"><b>Retail outlets:</b> MAC allow-list for point-of-sale terminals and kiosks</p>
+
+<h2>3. Wireless</h2>
+<p class="kv"><b>Corporate Wi-Fi:</b> WPA3-Enterprise with 802.1X; guest SSID isolated with client isolation</p>
+<p class="kv"><b>WPS:</b> disabled on HQ access points; enabled on 2 outlet routers (Tampines, Bugis)</p>
+
+<h2>4. Segmentation</h2>
+<table>
+<tr><th>VLAN</th><th>Zone</th><th>Systems</th><th>Internet access</th></tr>
+<tr><td>VLAN 10</td><td>Corporate</td><td>Staff laptops and desktops</td><td>Through web proxy and filtering</td></tr>
+<tr><td>VLAN 20</td><td>Servers</td><td>Billing ERP, subscriber CRM database, file server</td><td>No internet access (updates via internal mirror)</td></tr>
+<tr><td>VLAN 30</td><td>Retail POS</td><td>Point-of-sale terminals and kiosks</td><td>Payment gateway only</td></tr>
+<tr><td>VLAN 40</td><td>Guest</td><td>Visitor Wi-Fi</td><td>Internet only, isolated from internal networks</td></tr>
+<tr><td>VLAN 99</td><td>Management</td><td>Switch, router and firewall management</td><td>No internet access</td></tr>
+</table>
+
+<h2>5. Findings and actions</h2>
+<ul>
+<li>Turn off WPS on the Tampines and Bugis outlet routers (owner: Network Engineering, due 31 Dec 2026)</li>
+<li>Replace the unmanaged switch in the Bugis outlet back office (due Q1 2027)</li>
+</ul>
+<div class="foot">Fictional sample evidence created for the AuditPilot FYP demonstration. Harbourline Telecom is not a real organisation.</div>
+</body></html>
