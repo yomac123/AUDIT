@@ -82,18 +82,22 @@ Views.assistant = (function () {
     if (exact) return exact;
     const it = intentOf(t);
     if (it) {
-      const o = options.find(x => x.id === it || (it === 'unsure' && x.id === 'why') || (it === 'skip' && (x.id === 'later' || x.id === 'skip')));
-      if (o) return o;
+      // "ok" / "yes" also means "go on" when the buttons are Let’s start, Continue…, Yes, update it
+      const ids = { yes: ['yes', 'go', 'cont', 'update'], no: ['no', 'keep'], unsure: ['unsure', 'why'], skip: ['skip', 'later', 'nonote'] }[it] || [it];
+      for (const id of ids) { const o = options.find(x => x.id === id); if (o) return o; }
     }
+    // follow-up buttons such as “Yes, covered elsewhere” / “No, not yet”
+    const lead = (it === 'yes' || it === 'no') ? options.filter(x => new RegExp('^' + it + '\\b', 'i').test(x.label)) : [];
+    if (lead.length === 1) return lead[0];
     // word overlap with option labels
     const words = t.split(/[^a-z0-9]+/).filter(w => w.length > 3);
     let best = null, bestN = 0, tie = false;
-    for (const o of options) {
+    for (const o of (lead.length ? lead : options)) {
       const lw = o.label.toLowerCase();
       const k = words.filter(w => lw.includes(w)).length;
       if (k > bestN) { best = o; bestN = k; tie = false; } else if (k && k === bestN) tie = true;
     }
-    return bestN >= 1 && !tie ? best : null;
+    return bestN >= 1 && !tie ? best : (lead[0] || null);
   }
 
   /* ------------------------------- user input ------------------------------- */
@@ -153,6 +157,8 @@ Views.assistant = (function () {
   }
   const evAt = id => Store.checksFor(id).reduce((m, c) => Math.max(m, c.at || 0), 0);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // lower-case the first letter for use mid-sentence, but keep a leading acronym (IT, MFA, AI)
+  const lc1 = s => /^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 
   async function sayHelp() {
     await say('Here’s what I can do:\n• Answer with the buttons, or type in your own words (e.g. “yes”, “partly, only for HQ staff”).\n• Ask “what does this mean?” and I’ll explain the requirement and what auditors accept.\n• Attach evidence any time with the paperclip, or drag a PDF/screenshot onto the chat. I’ll read it and check it.\n• Type **status** for your progress, or click a domain on the left to jump to it.');
@@ -160,13 +166,13 @@ Views.assistant = (function () {
   async function sayStatus() {
     const o = Store.overall();
     const blockers = Store.applicableReqs().filter(r => Store.mandatory(r) && !['met', 'na'].includes(Store.status(r.id))).length;
-    await say(`Progress: **${o.counts.met} of ${o.total}** applicable ${trust() ? 'checklist items' : 'requirements'} met, ${o.counts.partial} partially met, ${o.counts.gap} gaps, ${o.counts.review} needing review, ${o.counts.pending} awaiting evidence and ${o.counts.todo} not started. **${blockers}** mandatory ${trust() ? 'items are' : 'requirements are'} not yet met.` + (trust() ? ' ' + tierLine() : ''));
+    await say(`Progress: **${o.counts.met} of ${o.total}** applicable ${trust() ? 'checklist items' : 'requirements'} met, ${o.counts.partial} partially met, ${plural(o.counts.gap, 'gap')}, ${o.counts.review} needing review, ${o.counts.pending} awaiting evidence and ${o.counts.todo} not started. **${blockers}** mandatory ${trust() ? 'items are' : 'requirements are'} not yet met.` + (trust() ? ' ' + tierLine() : ''));
   }
   // one-line Cyber Trust tier position (§4.9.3)
   function tierLine() {
     const T = Store.target(), v = Store.tierVerdict(T.id), c = v.counts;
     const res = v.verdict === 'pass' ? `That **meets the ${T.tier} rule**.` : v.verdict === 'open' ? `${plural(c.open, 'statement')} still open.`
-      : T.rank === 1 ? 'Supporter needs every statement answered “Yes”.' : `To certify there must be no “No” answers and fewer than 20% “Not applicable”.`;
+      : T.rank === 1 ? 'Supporter needs every statement answered “Yes”.' : `To certify there must be no “No” answers, fewer than 20% “Not applicable” and at least 80% “Yes”.`;
     return `For **Cyber Trust ${T.tier}**: ${c.yes} of ${v.n} preparedness statements are “Yes”, ${c.no} “No”, ${c.na} “Not applicable” (${v.pctNa}%) and ${c.open} open. ${res}`;
   }
 
@@ -205,11 +211,11 @@ Views.assistant = (function () {
     const reqIds = [...new Set(rec.checks.map(c => c.req))];
     const met = reqIds.filter(id => Store.status(id) === 'met');
     if (!reqIds.length && T.tier && !KB.domainInTarget(UI.domain(T.domain), Store.profile)) {
-      await say(`This looks like a **${T.name.toLowerCase()}** (${rec.conf}% confidence). That’s evidence for **Cyber Trust ${KB.TIER_NAME[T.tier]}** and above, but your target is **${Store.target().name}**, so I haven’t checked it. It stays on file; change the target in the organisation profile to use it.`);
+      await say(`This looks like a **${lc1(T.name)}** (${rec.conf}% confidence). That’s evidence for **Cyber Trust ${KB.TIER_NAME[T.tier]}** and above, but your target is **${Store.target().name}**, so I haven’t checked it. It stays on file; change the target in the organisation profile to use it.`);
       return;
     }
     const here = Conv.cursor && doms()[Conv.cursor.d];
-    let t = `This looks like a **${T.name.toLowerCase()}** (${rec.conf}% confidence, read with ${rec.method}). I checked it against **${plural(reqIds.length, 'requirement')}**`;
+    let t = `This looks like a **${lc1(T.name)}** (${rec.conf}% confidence, read with ${rec.method}). I checked it against **${plural(reqIds.length, 'requirement')}**`;
     if (here && T.domain !== here.id && KB.domainInTarget(UI.domain(T.domain), Store.profile)) t += ` in ${UI.domain(T.domain).name}`;
     t += met.length ? `. Verified as met: ${met.map(x => `**${x}**`).join(', ')}.` : '.';
     await say(t);
@@ -280,14 +286,14 @@ Views.assistant = (function () {
     const a = Store.state.answers[req.id];
     card('req', { reqId: req.id });
     if (a && a.at < runStart && a.status !== 'pending') {
-      await say(`This is currently **${Store.STATUS[a.status].label}**${a.note ? `: “${a.note.replace(/\.$/, '')}”` : ''}. Has anything changed?`);
+      await say(`This is currently marked **${Store.STATUS[a.status].label}**${a.note ? `: “${a.note.replace(/\.$/, '')}”` : ''}. Has anything changed?`);
       const r = await ask({ options: [{ id: 'update', label: 'Yes, update it' }, { id: 'keep', label: 'No, keep it' }], allowJump: true });
       if (r.jump != null) return r;
       if (r.id !== 'update') return;
     }
     const unk = Store.checksFor(req.id).filter(c => c.r === 'unknown');
     let q = req.ask;
-    if (unk.length) q = `The evidence on file didn’t settle this one (${unk[0].msg.replace(/\.$/, '').toLowerCase()}). ${q}`;
+    if (unk.length) q = `The evidence on file didn’t settle this one (${lc1(unk[0].msg.replace(/\.$/, ''))}). ${q}`;
     else if (a && a.status === 'pending') q = `Earlier you said evidence would follow. ${q}`;
     await say(q);
     // Cyber Trust lets a statement be "Not applicable" with a justification (validated by the certification body).
@@ -308,15 +314,21 @@ Views.assistant = (function () {
         await say(`Recorded as **Not applicable**: “${n.text.replace(/\.$/, '')}”. That’s ${v.counts.na} of ${v.n} statements (${v.pctNa}%) marked not applicable so far${v.pctNa >= 20 ? '. **That’s at or above the 20% limit**, so the tier can’t be awarded until some of them are answered “Yes”' : ''}.`);
         return;
       }
+      // a typed answer with detail (“partly, only for the HQ laptops”) is kept as the note
+      const detail = r.text && r.text.trim().split(/\s+/).length >= 3 ? r.text.trim() : null;
       if (r.id === 'partial') {
-        await say('Which part isn’t in place yet? A short note is enough. I’ll add it to the action plan.');
-        const n = await ask({ options: [{ id: 'nonote', label: 'Skip the note' }], allowText: true });
-        Store.answer(req.id, 'partial', n.text || 'Partially implemented', 'assistant');
-        await say(`Recorded as **Partially met**. To close it: ${req.fix}`);
+        let note = detail;
+        if (!note) {
+          await say('Which part isn’t in place yet? A short note is enough. I’ll add it to the action plan.');
+          const n = await ask({ options: [{ id: 'nonote', label: 'Skip the note' }], allowText: true });
+          note = n.text || 'Partially implemented';
+        }
+        Store.answer(req.id, 'partial', note, 'assistant');
+        await say(`Recorded as **Partially met**${detail ? `: “${detail.replace(/\.$/, '')}”` : ''}. To close it: ${req.fix}`);
         return;
       }
       if (r.id === 'no') {
-        Store.answer(req.id, 'gap', 'Not in place', 'assistant');
+        Store.answer(req.id, 'gap', detail || 'Not in place', 'assistant');
         await say(`Noted as a gap${Store.mandatory(req) ? `. It’s **mandatory** for ${Store.target().short}, so it blocks certification until fixed` : ' (a recommendation, so not a blocker)'}. **To close it:** ${req.fix}`);
         return;
       }
@@ -391,12 +403,12 @@ Views.assistant = (function () {
       const have = [...Store.state.docs].reverse().find(x => x.typeId === tid);
       if (have) {
         const metIds = reqs.filter(r => Store.status(r.id) === 'met').map(r => r.id);
-        await say(`I already have your **${T.name.toLowerCase()}** (${have.name}) on file${metIds.length ? `. It verifies ${metIds.map(x => `**${x}**`).join(', ')}` : ''}.`);
+        await say(`I already have your **${lc1(T.name)}** (${have.name}) on file${metIds.length ? `. It verifies ${metIds.map(x => `**${x}**`).join(', ')}` : ''}.`);
         await resolveIssues(reqs.map(r => r.id));
       } else {
         const n = new Set(T.checks.map(c => c.req).filter(id => reqs.some(r => r.id === id))).size;
         const sample = samples().find(s => s.docType === tid);
-        await say(`Quickest route through this section: upload your **${T.name.toLowerCase()}**. I can check up to **${plural(n, 'requirement')}** from it automatically.`);
+        await say(`Quickest route through this section: upload your **${lc1(T.name)}**. I can check up to **${plural(n, 'requirement')}** from it automatically.`);
         const opts = [{ id: 'upload', label: 'Upload a file', icon: 'upload' }];
         if (sample) opts.push({ id: 'sample', label: `Use sample: ${sample.name}`, icon: 'file' });
         opts.push({ id: 'skip', label: 'Answer questions instead' });
@@ -459,7 +471,7 @@ Views.assistant = (function () {
       Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true, target: T.id }));
       await say(`Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**${T.rank === 3 ? ', develops software **yes**' : ''}.`);
     } else {
-      if (r.text && !intentOf(r.text)) { Store.setProfile({ org: r.text }); await say(`Thanks, I’ll use **${r.text}**.`); }
+      if (r.text && !intentOf(r.text)) { Store.setProfile({ org: r.text, sector: '' }); await say(`Thanks, I’ll use **${r.text}**.`); }
       const yn = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
       const qs = [
         ['cloud', 'Do you use cloud services, e.g. Microsoft 365, Google Workspace or AWS?'],
@@ -560,7 +572,7 @@ Views.assistant = (function () {
         card('evidence', { docId });
         if (!open.length) await say(`Nothing is open for **${d.name}** any more. Every requirement it covers is met or already answered.`);
         else {
-          await say(`Let’s close the gaps found in **${d.name}**: ${open.map(id => `**${id}** (${byId[id].title.toLowerCase()})`).join(', ')}.`);
+          await say(`Let’s close the gaps found in **${d.name}**: ${open.map(id => `**${id}** (${lc1(byId[id].title)})`).join(', ')}.`);
           await resolveIssues(open, true);
           await say('That’s everything open in this document. The statuses are updated in the readiness report.');
         }
