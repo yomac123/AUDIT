@@ -468,12 +468,14 @@ Views.assistant = (function () {
     await say('First, a few quick questions to work out which requirements apply to you.');
     const T = await askTarget();
     const p = Store.profile;
-    await say(`I have **${p.org}** set as the organisation (a fictional demo telco). Is that right? You can also type your organisation’s name.`);
-    let r = await ask({ options: [{ id: 'demo', label: 'Use the demo profile (fast)' }, { id: 'yes', label: 'Yes, answer the scope questions' }], allowText: true });
+    const orgNote = { roleplay: ' (the role-play company, with the certification scope for the project)', demo: ' (a fictional demo telco)' }[p.kind] || '';
+    await say(`I have **${p.org}** set as the organisation${orgNote}. Is that right? You can also type your organisation’s name.`);
+    let r = await ask({ options: [{ id: 'demo', label: p.kind === 'roleplay' ? 'Use the role-play profile (fast)' : 'Use the demo profile (fast)' }, { id: 'yes', label: 'Yes, answer the scope questions' }], allowText: true });
     if (r.id === 'demo') {
       // keep an OT choice made earlier (Annex B guide or profile)
-      Store.setProfile(Object.assign({}, Store.DEMO_PROFILE, { org: p.org, scoped: true, target: T.id, ot: !!p.ot }));
-      await say(`Using the demo scope: cloud services **yes**, BYOD **no**, substantive personal data **yes**, AI tools **yes**${T.rank === 3 ? ', develops software **yes**' : ''}${T.rank && p.ot ? ', operational technology (OT) **yes**' : ''}.`);
+      const base = Store.PROFILES[p.kind] || Store.DEMO_PROFILE, yn = k => Store.profile[k] ? '**yes**' : '**no**';
+      Store.setProfile(Object.assign({}, base, { org: p.org, kind: p.kind, scope: p.scope, scoped: true, target: T.id, ot: !!p.ot }));
+      await say(`Using the ${p.kind === 'roleplay' ? 'role-play' : 'demo'} scope: cloud services ${yn('cloud')}, BYOD ${yn('byod')}, substantive personal data ${yn('pd')}, AI tools ${yn('ai')}${T.rank === 3 ? ', develops software ' + yn('dev') : ''}${T.rank && p.ot ? ', operational technology (OT) **yes**' : ''}.`);
     } else {
       if (r.text && !intentOf(r.text)) { Store.setProfile({ org: r.text, sector: '' }); await say(`Thanks, I’ll use **${r.text}**.`); }
       const yn = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];

@@ -133,6 +133,8 @@ Views.plan = function (app) {
         </div>
       </section>
 
+      ${p.scope ? `<section class="card scope-box"><span>Certification scope${p.kind === 'roleplay' ? ' (role-play)' : ''}</span><div class="scope-body">${UI.scopeHtml(p.scope)}</div></section>` : ''}
+
       <div class="verdict ${blocking ? (n[0] ? 'no' : 'wait') : 'yes'}">${icon(blocking ? (n[0] ? 'alert' : 'clock') : 'shield')}<div>
         <b>${blocking ? `${n[0] ? plural(n[0], 'gap') + ' to fix' : ''}${n[0] && n[1] ? ' and ' : ''}${n[1] ? plural(n[1], 'item') + ' still to check' : ''} before applying for ${esc(T.name)}` : `Ready to apply for ${esc(T.name)}`}</b>
         <span>${blocking ? `Following this plan, the organisation can apply for certification after ${fmt(applyBy)}.` : 'Every mandatory item is met. Keep the evidence current, and see the readiness report for the full picture.'}

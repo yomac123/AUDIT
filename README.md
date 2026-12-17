@@ -38,7 +38,7 @@ Supporting pages:
 - **Self-assessment checklist** (`#/checklist`): every preparedness statement for the selected
   Cyber Trust tier (13 for Supporter, 38 for Practitioner, 75 for Promoter), grouped by Annex B
   domain. Each one shows what is checked and the evidence to prepare. A switch adds notes for a
-  penetration testing or security-projects firm (`kb-firm.js`).
+  cybersecurity services provider, written for the certification scope (`kb-firm.js`).
   - **Answers fill in automatically** from verified evidence and from the guided assessment.
   - Any statement can also be answered by hand (Yes / No / N/A, with a note). For B.x.1 and
     B.x.2 you answer each Cyber Essentials item instead.
@@ -64,13 +64,34 @@ Supporting pages:
   Under a Cyber Trust target it adds a tier scorecard (Yes / No / N/A / open per tier against the
   §4.9.3 rule) and the statement list. You can print it or export it as JSON.
 
-The demo organisation is **Harbourline Telecom Pte. Ltd., a fictional company**. It has 14
+## Role-play company and certification scope
+
+A first visit starts with the project's role-play company, **School of Information Security**, set
+for Cyber Trust Promoter. Its certification scope statement is:
+
+> Cybersecurity services and solutions within the School of Information Security, encompassing the following:
+> - Provision of information security consultancy and implementation.
+> - Provision of licensed cybersecurity services - Penetration testing.
+> - Provision of security assessments and testing, solution design and implementation, and advisory services.
+>
+> These services are supported by the people, processes and technologies necessary to ensure effective service delivery.
+
+The scope is shown on the Overview page and printed on the readiness report, the health plan and
+the checklist. The checklist's notes (`kb-firm.js`) say what each statement means for these three
+service lines. The evidence artefacts for the role-play company are prepared within this scope.
+
+The organisation profile (top-right chip) has a **Start from** choice: the role-play company, or the
+demo company below. You can also enter your own organisation and scope statement.
+
+## Demo company and sample evidence
+
+The sample evidence belongs to **Harbourline Telecom Pte. Ltd., a fictional company**. It has 14
 sample documents with deliberate gaps: nine for Cyber Essentials (a missing deepfake module,
 overdue restore tests, admins without MFA, 8-character passwords, ...) and five more for the
 Cyber Trust tiers (WPS left on at two outlet routers, a billing system with no disaster
 recovery, CCTV only during business hours, a policy still in draft, high-severity
-vulnerabilities still open). You can change the company name, target and scope in the organisation
-profile (top-right chip).
+vulnerabilities still open). Pick it under **Start from** in the organisation profile to see the
+samples with their own company.
 
 ## CISO-as-a-Service context
 
@@ -167,7 +188,7 @@ assets/js/kb-trust.js      Cyber Trust targets, 9 extra domains, 59 statements, 
                            mapping to the CE sections, library additions
 assets/js/kb-annexb.js     Annex B summary: 22 domains x 5 tiers (counts and paraphrased
                            must-haves), OT / cloud / AI counts, OT themes, risks and notes
-assets/js/kb-firm.js       checklist notes for a pentest / security-projects firm (75 statements)
+assets/js/kb-firm.js       checklist notes for the scope's three service lines (75 statements)
 assets/js/kb-cisoaas.js    CSA's CISO-as-a-Service steps, packages and co-funding (paraphrased)
 assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
                            checks per document type, cross-document checks

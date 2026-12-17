@@ -5,15 +5,40 @@
 window.Store = (function () {
   const KEY = 'auditpilot.state.v1';
 
-  const DEMO_PROFILE = {
-    org: 'Harbourline Telecom Pte. Ltd.',
-    sector: 'Telecommunications',
-    size: '250–1,000 employees',
-    cloud: true, byod: false, pd: true, ai: true, ot: false, dev: true,
-    target: 'ce',            // 'ce' = Cyber Essentials; 'supporter' | 'practitioner' | 'promoter' = Cyber Trust tier
-    refDate: '2026-12-07',
-    scoped: false,
+  // Two starting profiles. kind: 'roleplay' = the project's role-play company and its certification scope;
+  // 'demo' = the fictional company the sample evidence belongs to. A profile the user types in has no kind.
+  const ROLEPLAY_SCOPE = [
+    'Cybersecurity services and solutions within the School of Information Security, encompassing the following:',
+    '• Provision of information security consultancy and implementation.',
+    '• Provision of licensed cybersecurity services - Penetration testing.',
+    '• Provision of security assessments and testing, solution design and implementation, and advisory services.',
+    'These services are supported by the people, processes and technologies necessary to ensure effective service delivery.',
+  ].join('\n');
+  const PROFILES = {
+    roleplay: {
+      kind: 'roleplay',
+      org: 'School of Information Security',
+      sector: 'Cybersecurity services (role-play)',
+      size: '50–250 employees',
+      scope: ROLEPLAY_SCOPE,
+      cloud: true, byod: false, pd: true, ai: true, ot: false, dev: true,
+      target: 'promoter',      // 'ce' = Cyber Essentials; 'supporter' | 'practitioner' | 'promoter' = Cyber Trust tier
+      refDate: '2026-12-07',
+      scoped: false,
+    },
+    demo: {
+      kind: 'demo',
+      org: 'Harbourline Telecom Pte. Ltd.',
+      sector: 'Telecommunications',
+      size: '250–1,000 employees',
+      scope: 'The whole organisation: head office, retail outlets and network operations, with their staff, endpoints, servers, network devices and cloud services.',
+      cloud: true, byod: false, pd: true, ai: true, ot: false, dev: true,
+      target: 'ce',
+      refDate: '2026-12-07',
+      scoped: false,
+    },
   };
+  const DEMO_PROFILE = PROFILES.roleplay;   // what a first visit starts with
 
   const STATUS = {
     met:     { label: 'Met',              cls: 'met',     icon: 'check',  rank: 6 },
@@ -30,7 +55,11 @@ window.Store = (function () {
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1) { s.profile = Object.assign({ target: 'ce', dev: true }, s.profile); s.plan = s.plan || {}; return s; }   // saved before tiers existed
+      if (s && s.v === 1) {
+        s.profile = Object.assign({ target: 'ce', dev: true }, s.profile);   // saved before tiers existed
+        if (!s.profile.kind && s.profile.org === PROFILES.demo.org) s.profile = Object.assign({ kind: 'demo', scope: PROFILES.demo.scope }, s.profile);   // saved before the role-play profile
+        s.plan = s.plan || {}; return s;
+      }
     } catch (e) { /* ignore */ }
     return null;
   }
@@ -165,7 +194,7 @@ window.Store = (function () {
   }
 
   return {
-    STATUS, DEMO_PROFILE,
+    STATUS, DEMO_PROFILE, PROFILES,
     get state() { return state; },
     get profile() { return state.profile; },
     get plan() { return state.plan; },

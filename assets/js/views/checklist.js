@@ -6,7 +6,7 @@ window.Views = window.Views || {};
 Views.checklist = function (app, args) {
   const { icon, esc } = UI;
   const FKEY = 'auditpilot.checklist.firm';
-  let firm = localStorage.getItem(FKEY) !== '0';      // notes for a pentest / security-projects firm
+  let firm = localStorage.getItem(FKEY) !== '0';      // notes for the certification scope's three service lines (kb-firm.js)
   let filter = 'all', quiet = false;
   const ANS = { yes: 'Yes', no: 'No', na: 'N/A', open: 'To answer' };
   const WHEN = { cloud: 'you use cloud services', ai: 'staff use AI tools', pd: 'you hold substantive personal data', byod: 'staff use personal devices', dev: 'you develop software' };
@@ -55,7 +55,7 @@ Views.checklist = function (app, args) {
       body = `<p class="cl-ask">${esc(req.ask)}${req.when ? ` <span class="muted">Only if ${esc(WHEN[req.when])}.</span>` : ''}</p>
         <div class="cl-cols${fnote ? '' : ' one'}">
           <div><h5>${icon('file')} Evidence to prepare</h5><ul class="dots">${req.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>
-          ${fnote ? `<div class="cl-firm"><h5>${icon('scan')} For a pentest / security-projects firm</h5><p>${esc(fnote)}</p></div>` : ''}
+          ${fnote ? `<div class="cl-firm"><h5>${icon('scan')} ${esc(KB.firm.label)}</h5><p>${esc(fnote)}</p></div>` : ''}
         </div>
         ${Store.profile.ot && req.ot ? `<div class="ot-note">${icon('cpu')}<span><b>For OT:</b> ${esc(req.ot)}</span></div>` : ''}
         ${r.ans === 'no' && req.fix ? `<p class="cl-fix">${icon('arrow')}<span><b>How to fix:</b> ${esc(req.fix)}</span></p>` : ''}`;
@@ -71,7 +71,7 @@ Views.checklist = function (app, args) {
         <ul class="cl-ce">${items.map(x => { const app_ = Store.applicable(x), s = Store.status(x.id);
           return `<li class="${app_ ? '' : 'dim'}"><span class="req-id">${x.id}</span><div><b>${esc(x.title)}</b>${x.when ? ` <span class="muted small">only if ${esc(WHEN[x.when])}</span>` : ''}<div class="muted small">${esc((x.evidence || [])[0] || '')}</div></div>
             <div class="cl-ce-side">${app_ ? `${UI.statusPill(s, true)}${buttons(x.id, s, { mini: true, noNA: true, label: x.id })}` : '<span class="muted small">Not applicable</span>'}</div></li>`; }).join('')}</ul>
-        ${fnote ? `<div class="cl-firm solo"><h5>${icon('scan')} For a pentest / security-projects firm</h5><p>${esc(fnote)}</p></div>` : ''}`;
+        ${fnote ? `<div class="cl-firm solo"><h5>${icon('scan')} ${esc(KB.firm.label)}</h5><p>${esc(fnote)}</p></div>` : ''}`;
       side = `<span class="ans-tag a-${r.ans}">${ANS[r.ans]}</span>
         <div class="cl-src"><span class="res res-${met === on.length && on.length ? 'met' : 'review'}">${icon('layers')}</span><span><b>${met} of ${on.length} items met</b><em>Counts as Yes when all are met</em></span></div>`;
     }
@@ -115,12 +115,15 @@ Views.checklist = function (app, args) {
     const shown = s => filter === 'all' || s.ans === filter;
     const F = [['all', 'All', v.n], ['open', 'To answer', c.open], ['no', 'No', c.no], ['na', 'N/A', c.na], ['yes', 'Yes', c.yes]];
 
+    const p = Store.profile;
     app.innerHTML = `<div class="wrap page cl">
       <div class="page-head">
         <div><span class="kicker">${icon('clipboard')} Self-assessment checklist · ${esc(T.name)}</span><h1>${esc(T.tier)} self-assessment checklist</h1>
           <p class="muted">The ${v.n} statements an assessor checks for ${esc(T.tier)}, in ${groups.length} domains. Tiers build on each other, so this includes ${T.rank > 1 ? 'every statement of the tiers below' : 'only the Supporter statements'}. Each one shows what is checked and the evidence to prepare.</p></div>
         <div class="head-actions no-print"><a class="btn ghost" href="#/plan">${icon('clipboard')} Health plan</a><button class="btn ghost" id="cl-csv">${icon('download')} Download CSV</button><button class="btn primary" id="cl-print">${icon('printer')} Print / save PDF</button></div>
       </div>
+
+      ${p.scope ? `<section class="card scope-box"><span>Certification scope${p.kind === 'roleplay' ? ' (role-play)' : ''}</span><div class="scope-body">${UI.scopeHtml(p.scope)}</div></section>` : ''}
 
       <div class="note-bar cl-how">${icon('info')}<span><b>Answers fill in by themselves.</b> A statement turns “Yes” when evidence you upload on <a href="#/verify">Evidence verification</a> passes its checks, or when you answer it in the <a href="#/assistant">Guided assessment</a>. You can also answer any statement here. The newest input wins, and the pass rule below updates as you go.</span></div>
 
@@ -136,7 +139,7 @@ Views.checklist = function (app, args) {
       <div class="cl-bar no-print">
         <div class="cl-tiers" role="group" aria-label="Tier"><span class="cl-lbl">Tier</span>${tiers.map(t => `<button type="button" class="chip${t.id === T.id ? ' pri' : ''}" data-tier="${t.id}" aria-pressed="${t.id === T.id}">${esc(t.tier)} <small>${stmtsOf(t).length}</small></button>`).join('')}</div>
         <div class="cl-filter" role="group" aria-label="Show"><span class="cl-lbl">Show</span>${F.map(([k, l, n]) => `<button type="button" class="chip${filter === k ? ' pri' : ''}" data-filter="${k}" aria-pressed="${filter === k}">${l} <small>${n}</small></button>`).join('')}</div>
-        <label class="cl-toggle"><input type="checkbox" id="cl-firm" ${firm ? 'checked' : ''}> Notes for a pentest / security-projects firm</label>
+        <label class="cl-toggle"><input type="checkbox" id="cl-firm" ${firm ? 'checked' : ''}> ${esc(KB.firm.toggle)}</label>
       </div>
 
       <nav class="cl-jump no-print" aria-label="Domains">${groups.map(g => { const y = g.list.filter(s => s.ans === 'yes').length, na = g.list.filter(s => s.ans === 'na').length;
@@ -183,7 +186,7 @@ Views.checklist = function (app, args) {
   /* ------------------------------ CSV download ------------------------------ */
   function download() {
     const T = Store.target(), v = Store.tierVerdict(T.id);
-    const head = ['Statement', 'Domain', 'Tier', 'Title', 'What is checked', 'Evidence to prepare', ...(firm ? ['For a pentest / security-projects firm'] : []), 'Answer', 'Based on', 'Note'];
+    const head = ['Statement', 'Domain', 'Tier', 'Title', 'What is checked', 'Evidence to prepare', ...(firm ? [KB.firm.label] : []), 'Answer', 'Based on', 'Note'];
     const rows = v.stmts.map(s => {
       let what, ev, based, note = '';
       if (s.req) {

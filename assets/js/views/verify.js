@@ -188,7 +188,7 @@ Views.verify = (function () {
           <label class="dropzone" id="dz"><input type="file" id="vf" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv" hidden>
             <div class="dz-ic">${icon('upload')}</div><b>Drop PDFs or screenshots here</b><span>or <u>browse files</u> · PDF, PNG, JPG, TXT, CSV</span></label>
           <div class="card"><div class="card-h"><h3>${icon('file')} Sample evidence</h3><button class="btn sm ghost" id="run-all">Run all ${samples().filter(inTarget).length}</button></div>
-            <p class="muted small pad">Fictional evidence for the demo organisation, one per evidence type, with deliberate gaps. PDFs are read from their text layer; PNGs are screenshots read by OCR.${samples().some(x => !inTarget(x)) ? ' Samples tagged with a higher Cyber Trust tier than your target are skipped by “Run all”.' : ''}</p>
+            <p class="muted small pad">Fictional evidence for the demo company, Harbourline Telecom, one per evidence type, with deliberate gaps.${Store.profile.kind === 'demo' ? '' : ` Your profile is ${esc(Store.profile.org)}: the samples show how the checks work, and your own artefacts replace them.`} PDFs are read from their text layer; PNGs are screenshots read by OCR.${samples().some(x => !inTarget(x)) ? ' Samples tagged with a higher Cyber Trust tier than your target are skipped by “Run all”.' : ''}</p>
             <div class="smp-list" id="samples"></div></div>
           <div class="card" id="register"></div>
         </div>

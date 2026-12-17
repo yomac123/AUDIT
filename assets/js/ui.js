@@ -151,5 +151,19 @@ window.UI = (function () {
     }).join('')}</ul>`;
   }
 
-  return { esc, md, icon, domain, statusPill, resultIcon, levelTag, tierTag, domainRef, ring, stackBar, toast, modal, fmtSize, fmtTime, docTypeName, fieldsTable, checksList, BAR_ORDER };
+  // a certification scope statement: plain lines are paragraphs, lines starting with • or - are list items
+  function scopeHtml(text) {
+    const out = []; let list = [];
+    const flush = () => { if (list.length) { out.push('<ul>' + list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'); list = []; } };
+    String(text || '').split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      const m = x.match(/^[•\-*]\s*(.+)$/);
+      if (m) list.push(m[1]); else { flush(); out.push('<p>' + esc(x) + '</p>'); }
+    });
+    flush();
+    return out.join('');
+  }
+  // "Role-play organisation", "Demo organisation" or just "Organisation"
+  const orgKind = p => ({ roleplay: 'Role-play organisation', demo: 'Demo organisation' })[(p || Store.profile).kind] || 'Organisation';
+
+  return { esc, md, icon, domain, scopeHtml, orgKind, statusPill, resultIcon, levelTag, tierTag, domainRef, ring, stackBar, toast, modal, fmtSize, fmtTime, docTypeName, fieldsTable, checksList, BAR_ORDER };
 })();

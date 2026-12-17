@@ -82,6 +82,8 @@ Views.report = function (app) {
         <div class="head-actions no-print"><a class="btn ghost" href="#/plan">${icon('clipboard')} Health plan</a><button class="btn ghost" id="json">${icon('download')} Export JSON</button><button class="btn primary" id="print">${icon('printer')} Print / save PDF</button></div>
       </div>
 
+      ${p.scope ? `<section class="card scope-box"><span>Certification scope${p.kind === 'roleplay' ? ' (role-play)' : ''}</span><div class="scope-body">${UI.scopeHtml(p.scope)}</div></section>` : ''}
+
       ${trust ? trustVerdict(T, v) : ceVerdict}
 
       <div class="kpis">

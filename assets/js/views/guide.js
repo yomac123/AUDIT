@@ -37,8 +37,8 @@ Views.guide = function (app, args) {
   function startSteps() {
     return `<ol class="ug-steps">
       <li><div><h3>Set up your organisation</h3>
-        <p>Click the company name at the top right (on a narrow screen, the building icon) to open the <b>Organisation profile</b>. Enter your organisation’s name, sector and size, then switch on what applies to you: cloud services, personal devices (BYOD), substantive personal data, AI tools, software development and operational technology (OT). These switches decide which requirements apply.</p>
-        <p class="muted small">Just exploring? Keep the fictional demo company, Harbourline Telecom, and its sample evidence.</p>
+        <p>Click the company name at the top right (on a narrow screen, the building icon) to open the <b>Organisation profile</b>. <b>Start from</b> the role-play company, School of Information Security, with the certification scope for the project, or the fictional demo company that the sample evidence belongs to. Or enter your own organisation’s name, sector, size and scope statement. Then switch on what applies: cloud services, personal devices (BYOD), substantive personal data, AI tools, software development and operational technology (OT). These switches decide which requirements apply.</p>
+        <p class="muted small">The scope statement says what is certified: the services, and the people, processes and technologies behind them. It is printed on the readiness report, the health plan and the checklist, and your evidence should come from inside it.</p>
         <div class="ug-act no-print"><button class="btn ghost sm" data-profile>${icon('building')} Open the organisation profile</button></div></div></li>
       <li><div><h3>Choose your certification target</h3>
         <p>Pick <b>Cyber Essentials</b>, or a <b>Cyber Trust</b> tier: Supporter, Practitioner or Promoter. Set it in the profile, in the Targets section of the Overview page, or in the assistant’s first question, where <span class="ug-btn">Help me choose</span> suggests one. Performer and Advocate are summarised on the Annex B page but not assessed.</p>

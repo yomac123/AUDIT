@@ -58,7 +58,7 @@ Views.home = function (app) {
           <a class="btn primary lg" href="#/assistant">${icon('chat')} Start guided assessment</a>
           <a class="btn ghost-light lg" href="#/verify">${icon('upload')} Try evidence verification</a>
         </div>
-        <p class="hero-note">${icon('building')} Demo organisation: <strong>${esc(Store.profile.org)}</strong> (fictional) · <button class="linkish" id="edit-profile">change</button> · ${icon('award')} Target: <a class="linkish" href="#targets" id="to-targets">${esc(T.name)}</a> · ${icon('help')} New here? <a class="linkish" href="#/guide">Read the user guide</a></p>
+        <p class="hero-note">${icon('building')} ${UI.orgKind()}: <strong>${esc(Store.profile.org)}</strong>${Store.profile.kind === 'demo' ? ' (fictional)' : ''} · <button class="linkish" id="edit-profile">change</button> · ${icon('award')} Target: <a class="linkish" href="#targets" id="to-targets">${esc(T.name)}</a> · ${icon('help')} New here? <a class="linkish" href="#/guide">Read the user guide</a></p>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="hv-card hv-chat">
@@ -158,12 +158,22 @@ Views.home = function (app) {
     <p class="muted small tgt-note">${icon('info')} AuditPilot combines Cyber Trust’s Risk management (B.3) and Compliance (B.5) domains in one area, so Supporter shows 9 areas for its 10 domains. ${KB.notModelled.map(x => `${x.name} (${x.domains} domains)`).join(' and ')} are not modelled in this prototype.</p>
   </section>
 
+  <section class="wrap scope-sec" id="scope">
+    <div class="scope-card">
+      <div class="scope-h"><div><span class="kicker">${icon('layers')} Certification scope</span><h2>${esc(Store.profile.org)}</h2>
+        <p class="muted small">${UI.orgKind()}${Store.profile.sector ? ' · ' + esc(Store.profile.sector) : ''} · Target: ${esc(T.name)}</p></div>
+        <button class="btn ghost sm" id="edit-scope">${icon('building')} Edit the profile and scope</button></div>
+      <div class="scope-body">${Store.profile.scope ? UI.scopeHtml(Store.profile.scope) : '<p class="muted">No scope statement yet. Add one in the organisation profile: which services, sites, people, processes and technologies are certified.</p>'}</div>
+      ${Store.profile.kind === 'roleplay' ? `<p class="scope-note">${icon('info')}<span>Prepare the evidence artefacts within this scope. The <a href="#/checklist">Checklist</a> explains what each statement means for these three service lines, and the <a href="#/library">Evidence library</a> lists what assessors accept. The sample evidence on the Evidence page belongs to the fictional demo company, Harbourline Telecom.</span></p>` : ''}
+    </div>
+  </section>
+
   <section class="band">
     <div class="wrap">
       <div class="section-head">
         <span class="kicker">Coverage</span>
         <h2>${active.length} audit domains, mapped to the CSA clauses</h2>
-        <p class="muted">Each domain lists its ${trust ? 'statements and requirements' : 'requirements'}, the evidence auditors typically accept and how to retrieve it. Bars show the demo organisation’s live status for the ${esc(T.name)} target.</p>
+        <p class="muted">Each domain lists its ${trust ? 'statements and requirements' : 'requirements'}, the evidence auditors typically accept and how to retrieve it. Bars show the live status of ${esc(Store.profile.org)} for the ${esc(T.name)} target.</p>
       </div>
       <div class="dom-grid">${domainCards()}</div>
     </div>
@@ -197,11 +207,12 @@ Views.home = function (app) {
   <footer class="foot">
     <div class="wrap foot-inner">
       <div><b>AuditPilot</b>: Final Year Project prototype. Not affiliated with or endorsed by the Cyber Security Agency of Singapore.</div>
-      <div class="muted small">Requirements are paraphrased from the CSA Cybersecurity Certification “Cyber Essentials mark”, second edition (03-2025 preview), and the “Cyber Trust mark”, 2025 edition. The demo organisation and all sample evidence are fictional. Evidence is processed in your browser and stored only in this browser’s local storage.</div>
+      <div class="muted small">Requirements are paraphrased from the CSA Cybersecurity Certification “Cyber Essentials mark”, second edition (03-2025 preview), and the “Cyber Trust mark”, 2025 edition. The sample evidence and its company, Harbourline Telecom, are fictional. The School of Information Security profile is a role-play certification scope for a school project. Evidence is processed in your browser and stored only in this browser’s local storage.</div>
     </div>
   </footer>`;
 
   app.querySelector('#edit-profile').onclick = () => Views.profileModal();
+  app.querySelector('#edit-scope').onclick = () => Views.profileModal();
   app.querySelector('#to-targets').onclick = e => { e.preventDefault(); app.querySelector('#targets').scrollIntoView({ behavior: 'smooth' }); };
   app.querySelectorAll('[data-target]').forEach(b => b.onclick = () => {
     if (b.dataset.target === T.id) return;
@@ -222,12 +233,17 @@ Views.profileModal = function () {
   UI.modal(`
     <h3>${icon('building')} Organisation profile</h3>
     <p class="muted small">The target and profile decide which requirements apply. Changing them re-evaluates all uploaded evidence.</p>
+    <div class="pf-presets"><span>Start from</span>
+      ${Object.values(Store.PROFILES).map(x => `<button type="button" class="pf-preset${x.kind === p.kind ? ' on' : ''}" data-preset="${x.kind}"><b>${esc(x.org)}</b><small>${x.kind === 'roleplay' ? 'Role-play company, with the certification scope for the project' : 'Fictional demo company that the sample evidence belongs to'}</small></button>`).join('')}
+    </div>
     <form id="pf" class="form">
+      <input type="hidden" name="kind" value="${esc(p.kind || '')}">
       <label>Organisation name<input name="org" value="${esc(p.org)}" required></label>
       <div class="row2">
         <label>Sector<input name="sector" value="${esc(p.sector)}"></label>
         <label>Size<select name="size">${['Under 50 employees', '50–250 employees', '250–1,000 employees', 'Over 1,000 employees'].map(s => `<option ${s === p.size ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       </div>
+      <label>Certification scope statement <small class="muted">(what is certified: services, sites, people, processes and technologies; start a line with • for a list item)</small><textarea name="scope" rows="6">${esc(p.scope || '')}</textarea></label>
       <label>Certification target<select name="target">${KB.targets.map(t => `<option value="${t.id}" ${t.id === (p.target || 'ce') ? 'selected' : ''}>${esc(t.name)} (${t.domains} domains)</option>`).join('')}</select></label>
       <fieldset><legend>Certification scope</legend>
         ${tog('cloud', 'Cloud services', 'SaaS such as Microsoft 365, or IaaS/PaaS')}
@@ -247,11 +263,20 @@ Views.profileModal = function () {
     m.querySelector('#pf').onsubmit = e => {
       e.preventDefault();
       const f = new FormData(e.target);
-      Store.setProfile({ org: f.get('org').trim() || p.org, sector: f.get('sector'), size: f.get('size'), refDate: f.get('refDate') || p.refDate,
+      const org = f.get('org').trim() || p.org, kind = f.get('kind');
+      Store.setProfile({ org, kind: kind && Store.PROFILES[kind] && Store.PROFILES[kind].org === org ? kind : '', scope: f.get('scope').trim(),
+        sector: f.get('sector'), size: f.get('size'), refDate: f.get('refDate') || p.refDate,
         cloud: !!f.get('cloud'), byod: !!f.get('byod'), pd: !!f.get('pd'), ai: !!f.get('ai'), dev: !!f.get('dev'), ot: !!f.get('ot'), target: f.get('target') || 'ce' });
       close(); UI.toast('Profile saved: applicable requirements updated');
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     };
+    // a preset fills in the form; nothing changes until Save
+    m.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+      const x = Store.PROFILES[b.dataset.preset], form = m.querySelector('#pf');
+      for (const k of ['kind', 'org', 'sector', 'size', 'scope', 'target', 'refDate']) if (form.elements[k]) form.elements[k].value = x[k];
+      for (const k of ['cloud', 'byod', 'pd', 'ai', 'dev', 'ot']) form.elements[k].checked = !!x[k];
+      m.querySelectorAll('[data-preset]').forEach(y => y.classList.toggle('on', y === b));
+    });
     m.querySelector('#pf-reset').onclick = () => {
       if (!confirm('Clear all answers, uploaded evidence and the conversation?')) return;
       Store.reset(); close(); UI.toast('Demo data reset');
