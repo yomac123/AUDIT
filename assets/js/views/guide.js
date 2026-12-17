@@ -17,6 +17,7 @@ Views.guide = function (app, args) {
     ['#/verify', 'upload', 'Evidence verification', 'Upload PDFs or screenshots. AuditPilot reads them, shows what it found and which requirements they meet.'],
     ['#/library', 'layers', 'Evidence library', 'For each domain: the evidence assessors accept, how to get it from common tools, and common reasons it is rejected.'],
     ['#/annexb', 'book', 'Annex B', 'A summary of the Cyber Trust standard: what each tier and domain demands, and what changes for OT, cloud and AI.'],
+    ['#/checklist', 'clipboard', 'Checklist', 'Every statement for your Cyber Trust tier, grouped by domain, with what is checked and the evidence to prepare. Answers fill in from your evidence; answer the rest here, and the pass rule is checked as you go.'],
     ['#/report', 'chart', 'Readiness report', 'Your verdict, what still blocks certification, the tier scorecard and the evidence index. Print it or export it.'],
   ];
   const pages = () => `<div class="ug-pages">${PAGES.map(([h, ic, n, d]) => `<a class="ug-page" href="${h}"><div class="dom-ic">${icon(ic === 'home' ? 'shield' : ic)}</div><div><b>${n}</b><p>${d}</p></div></a>`).join('')}
@@ -134,6 +135,7 @@ Views.guide = function (app, args) {
     ['The assistant didn’t understand my reply.', 'It follows rules rather than being a free chatbot. Use the buttons, or short replies such as “yes”, “partly, only at HQ”, “no” or “skip”. Type <b>help</b> to see the options.'],
     ['My file wasn’t recognised, or shows “Needs review”.', 'AuditPilot reads PDFs that contain text, screenshots (PNG or JPG, by OCR), and TXT or CSV exports. A scanned PDF with no text may not be read: export the report straight from the tool, or upload a clear screenshot. When a layout is unfamiliar, AuditPilot flags the point for review rather than passing it.'],
     ['What is the audit reference date?', 'Recency checks, such as “a scan within the last 12 months”, count back from this date. Set it in the organisation profile.'],
+    ['Does it tell me whether I pass, or do I judge that myself?', 'It tells you. The <b>Checklist</b> and the readiness report apply the tier’s pass rule automatically. Each statement is answered from the evidence you verify or from the guided assessment, and you can answer the rest yourself on the Checklist. AuditPilot can only judge the files you upload, so a “Yes” you give without evidence still needs the evidence at the audit.'],
     ['If everything is Met, am I certified?', 'No. AuditPilot is a readiness check. Certification is decided by an independent assessment from a certification body appointed by CSA.'],
   ];
   const faq = () => `<div class="ug-faq">${FAQ.map(([q, a]) => `<div class="ug-q"><b>${q}</b><p>${a}</p></div>`).join('')}</div>`;

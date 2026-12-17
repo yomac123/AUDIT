@@ -1,7 +1,7 @@
 /* Router + top bar */
 (function () {
   const { icon, esc } = UI;
-  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, annexb: Views.annexb, report: Views.report, guide: Views.guide };
+  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, annexb: Views.annexb, checklist: Views.checklist, report: Views.report, guide: Views.guide };
   let current = null, cleanup = null;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 

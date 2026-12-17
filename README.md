@@ -35,6 +35,15 @@ Supporting pages:
   - cloud and AI security in brief.
 
   `#/annexb/ot` links straight to the OT section.
+- **Self-assessment checklist** (`#/checklist`): every preparedness statement for the selected
+  Cyber Trust tier (13 for Supporter, 38 for Practitioner, 75 for Promoter), grouped by Annex B
+  domain. Each one shows what is checked and the evidence to prepare. A switch adds notes for a
+  penetration testing or security-projects firm (`kb-firm.js`).
+  - **Answers fill in automatically** from verified evidence and from the guided assessment.
+  - Any statement can also be answered by hand (Yes / No / N/A, with a note). For B.x.1 and
+    B.x.2 you answer each Cyber Essentials item instead.
+  - The tier's §4.9.3 pass rule is checked live, and the checklist downloads as CSV.
+  - `#/checklist/B-18` opens a domain directly.
 - **Readiness report** (`#/report`): verdict, certification blockers, recommendations, and the evidence index.
   Under a Cyber Trust target it adds a tier scorecard (Yes / No / N/A / open per tier against the
   §4.9.3 rule) and the statement list. You can print it or export it as JSON.
@@ -121,12 +130,13 @@ assets/js/kb-trust.js      Cyber Trust targets, 9 extra domains, 59 statements, 
                            mapping to the CE sections, library additions
 assets/js/kb-annexb.js     Annex B summary: 22 domains x 5 tiers (counts and paraphrased
                            must-haves), OT / cloud / AI counts, OT themes, risks and notes
+assets/js/kb-firm.js       checklist notes for a pentest / security-projects firm (75 statements)
 assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
                            checks per document type, cross-document checks
 assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
 assets/js/ui.js            shared UI helpers (icons, pills, bars, modal, toast)
 assets/js/samples.js       generated: sample manifest + cached text (offline fallback)
-assets/js/views/*.js       home, assistant, verify, library, annexb, guide, report
+assets/js/views/*.js       home, assistant, verify, library, annexb, guide, checklist, report
 samples/                   generated fictional evidence (PDF + PNG)
 tools/samples-src/         HTML sources of the sample evidence
 tools/build-samples.mjs    renders the samples with headless Edge/Chrome
