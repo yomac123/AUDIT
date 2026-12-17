@@ -57,7 +57,7 @@ Views.home = function (app) {
           <a class="btn primary lg" href="#/assistant">${icon('chat')} Start guided assessment</a>
           <a class="btn ghost-light lg" href="#/verify">${icon('upload')} Try evidence verification</a>
         </div>
-        <p class="hero-note">${icon('building')} Demo organisation: <strong>${esc(Store.profile.org)}</strong> (fictional) · <button class="linkish" id="edit-profile">change</button> · ${icon('award')} Target: <a class="linkish" href="#targets" id="to-targets">${esc(T.name)}</a></p>
+        <p class="hero-note">${icon('building')} Demo organisation: <strong>${esc(Store.profile.org)}</strong> (fictional) · <button class="linkish" id="edit-profile">change</button> · ${icon('award')} Target: <a class="linkish" href="#targets" id="to-targets">${esc(T.name)}</a> · ${icon('help')} New here? <a class="linkish" href="#/guide">Read the user guide</a></p>
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="hv-card hv-chat">

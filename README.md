@@ -19,6 +19,11 @@ It showcases two features:
 
 Supporting pages:
 
+- **User guide** (`#/guide`, the **?** button at the top right): what each page is for, a five-step
+  quick start, what the statuses mean, and a worked example. The example collects the Promoter
+  evidence for B.18 Vulnerability assessment, the domain that covers scanning and penetration
+  testing: the plan, the scan report, how to export it from common scanners, what AuditPilot
+  reads from the sample report, and how to fix what it flags. The guide prints cleanly to PDF.
 - **Evidence library** (`#/library`): for each domain, the evidence auditors typically accept, how to
   retrieve it (including PowerShell commands), what assessors check, and common rejections.
 - **Annex B guide** (`#/annexb`): a summary of Annex B of the Cyber Trust standard, made with Claude.
@@ -38,8 +43,8 @@ The demo organisation is **Harbourline Telecom Pte. Ltd., a fictional company**.
 sample documents with deliberate gaps: nine for Cyber Essentials (a missing deepfake module,
 overdue restore tests, admins without MFA, 8-character passwords, ...) and five more for the
 Cyber Trust tiers (WPS left on at two outlet routers, a billing system with no disaster
-recovery, CCTV only during business hours, a policy still in draft, open critical
-vulnerabilities). You can change the company name, target and scope in the organisation
+recovery, CCTV only during business hours, a policy still in draft, high-severity
+vulnerabilities still open). You can change the company name, target and scope in the organisation
 profile (top-right chip).
 
 ## Targets and tiers
@@ -121,7 +126,7 @@ assets/js/engine.js        extraction (pdf.js / OCR), classification, field extr
 assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
 assets/js/ui.js            shared UI helpers (icons, pills, bars, modal, toast)
 assets/js/samples.js       generated: sample manifest + cached text (offline fallback)
-assets/js/views/*.js       home, assistant, verify, library, annexb, report
+assets/js/views/*.js       home, assistant, verify, library, annexb, guide, report
 samples/                   generated fictional evidence (PDF + PNG)
 tools/samples-src/         HTML sources of the sample evidence
 tools/build-samples.mjs    renders the samples with headless Edge/Chrome

@@ -1,7 +1,7 @@
 /* Router + top bar */
 (function () {
   const { icon, esc } = UI;
-  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, annexb: Views.annexb, report: Views.report };
+  const views = { home: Views.home, assistant: Views.assistant, verify: Views.verify, library: Views.library, annexb: Views.annexb, report: Views.report, guide: Views.guide };
   let current = null, cleanup = null;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
@@ -23,6 +23,7 @@
     document.getElementById('brand-tag').textContent = T.rank ? 'Cyber Trust · ' + T.tier : 'Cyber Essentials';
     const v = T.rank ? Store.tierVerdict(T.id) : null;
     document.getElementById('topbar-right').innerHTML = `
+      <a class="org-chip help-chip" href="#/guide" title="User guide" aria-label="User guide">${icon('help')}<span>Guide</span></a>
       <button class="org-chip" id="org-chip" title="Organisation profile">${icon('building')}<span>${esc(p.org.replace(/ Pte\.? Ltd\.?/i, ''))}</span></button>
       ${v ? `<a class="score-chip" href="#/report" title="Cyber Trust ${esc(T.tier)}: preparedness statements answered Yes">${icon('award')}<span>${v.counts.yes}/${v.n} Yes</span></a>`
         : `<a class="score-chip" href="#/report" title="Requirements met">${icon('shield')}<span>${o.counts.met}/${o.total} met</span></a>`}`;
