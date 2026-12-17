@@ -18,6 +18,7 @@ Views.guide = function (app, args) {
     ['#/library', 'layers', 'Evidence library', 'For each domain: the evidence assessors accept, how to get it from common tools, and common reasons it is rejected.'],
     ['#/annexb', 'book', 'Annex B', 'A summary of the Cyber Trust standard: what each tier and domain demands, and what changes for OT, cloud and AI.'],
     ['#/checklist', 'clipboard', 'Checklist', 'Every statement for your Cyber Trust tier, grouped by domain, with what is checked and the evidence to prepare. Answers fill in from your evidence; answer the rest here, and the pass rule is checked as you go.'],
+    ['#/plan', 'clipboard', 'Health plan', 'The cybersecurity health plan a CISO-as-a-Service consultant hands over: what to fix first, owners, target dates, a summary for management and sign-off.'],
     ['#/report', 'chart', 'Readiness report', 'Your verdict, what still blocks certification, the tier scorecard and the evidence index. Print it or export it.'],
   ];
   const pages = () => `<div class="ug-pages">${PAGES.map(([h, ic, n, d]) => `<a class="ug-page" href="${h}"><div class="dom-ic">${icon(ic === 'home' ? 'shield' : ic)}</div><div><b>${n}</b><p>${d}</p></div></a>`).join('')}
@@ -52,8 +53,8 @@ Views.guide = function (app, args) {
         <p class="muted small">No files yet? Every domain has sample evidence from the demo company, so you can see how checking works. The Evidence library tells you what to collect.</p>
         <div class="ug-act no-print"><a class="btn ghost sm" href="#/verify">${icon('upload')} Open evidence verification</a><a class="btn ghost sm" href="#/library">${icon('layers')} Open the evidence library</a></div></div></li>
       <li><div><h3>Read your readiness report</h3>
-        <p>The <b>Readiness report</b> shows the verdict, what still blocks certification, recommendations and the evidence index. For Cyber Trust it adds a scorecard for each tier, checked against the pass rule. Use <span class="ug-btn">Print / save PDF</span> to keep a copy.</p>
-        <div class="ug-act no-print"><a class="btn ghost sm" href="#/report">${icon('chart')} Open the readiness report</a></div></div></li>
+        <p>The <b>Readiness report</b> shows the verdict, what still blocks certification, recommendations and the evidence index. For Cyber Trust it adds a scorecard for each tier, checked against the pass rule. Use <span class="ug-btn">Print / save PDF</span> to keep a copy. The <b>Health plan</b> turns the same results into a plan of action, with owners and target dates.</p>
+        <div class="ug-act no-print"><a class="btn ghost sm" href="#/report">${icon('chart')} Open the readiness report</a><a class="btn ghost sm" href="#/plan">${icon('clipboard')} Open the health plan</a></div></div></li>
     </ol>
     <div class="card ug-legend"><div class="card-h"><h3>${icon('info')} What the statuses mean</h3></div>
       <div class="ug-legend-g">${STATUS.map(([s, d]) => `<div>${UI.statusPill(s)}<span>${d}</span></div>`).join('')}</div></div>`;
@@ -138,17 +139,34 @@ Views.guide = function (app, args) {
     ['Does it tell me whether I pass, or do I judge that myself?', 'It tells you. The <b>Checklist</b> and the readiness report apply the tier’s pass rule automatically. Each statement is answered from the evidence you verify or from the guided assessment, and you can answer the rest yourself on the Checklist. AuditPilot can only judge the files you upload, so a “Yes” you give without evidence still needs the evidence at the audit.'],
     ['If everything is Met, am I certified?', 'No. AuditPilot is a readiness check. Certification is decided by an independent assessment from a certification body appointed by CSA.'],
   ];
+  // CISO-as-a-Service: CSA's four steps, and how to do each one in AuditPilot
+  const C = KB.cisoaas;
+  const CIS_HOW = [
+    'Set the client’s profile and target, then work through the guided assessment, upload their evidence and answer the rest on the Checklist.',
+    'Open the Health plan. Fill in <b>Prepared by</b> and the start date, adjust the suggested owners and target dates, and write the summary for management.',
+    'Use the fix advice and the Evidence library with the client. Re-upload evidence as it is fixed: items drop off the plan once they are met.',
+    'When the plan is empty, the readiness report shows the verdict. Then plan the next tier, which the health plan’s last section outlines.',
+  ];
+  function cisoaas() {
+    return `<p class="ug-lead">${esc(C.what)} AuditPilot follows the same four steps as CSA’s programme. A consultant can use it with each client from the first checkup to certification. <a href="${esc(C.url)}" target="_blank" rel="noopener">CSA’s CISO-as-a-Service page</a></p>
+      <ol class="ug-steps">${C.steps.map((x, i) => `<li><div><h3>${esc(x.csa)}</h3><p>${esc(x.what)}</p><p>${CIS_HOW[i]}</p>
+        <div class="ug-act no-print">${x.pages.map(([h, l]) => `<a class="btn ghost sm" href="${h}">${esc(l)}</a>`).join('')}</div></div></li>`).join('')}</ol>
+      <div class="card ug-env"><div class="card-h"><h3>${icon('info')} Co-funding and the VAPT package</h3></div>
+        <div class="pad"><p>${esc(C.funding)}</p><p>${esc(C.vapt)} The worked example below shows the evidence for B.18.</p>
+        <p class="muted small">Terms change: check CSA’s page before relying on them (read ${esc(C.read)}).</p></div></div>`;
+  }
   const faq = () => `<div class="ug-faq">${FAQ.map(([q, a]) => `<div class="ug-q"><b>${q}</b><p>${a}</p></div>`).join('')}</div>`;
 
-  const SECTIONS = [['pages', 'The pages'], ['start', 'Quick start'], ['example', 'Worked example: Promoter'], ['faq', 'Tips and questions']];
+  const SECTIONS = [['pages', 'The pages'], ['start', 'Quick start'], ['cisoaas', 'CISO-as-a-Service'], ['example', 'Worked example: Promoter'], ['faq', 'Tips and questions']];
   function render() {
     app.innerHTML = `<div class="wrap page ug">
       <div class="page-head"><div><span class="kicker">${icon('help')} User guide</span><h1>How to use AuditPilot</h1>
-        <p class="muted">AuditPilot helps you get ready for CSA’s Cyber Essentials or Cyber Trust mark. It asks about your organisation, tells you what evidence you need, checks the files you upload and shows what is still missing. This guide covers the pages, a five-step quick start, and a worked example for the Promoter tier.</p></div>
+        <p class="muted">AuditPilot helps you get ready for CSA’s Cyber Essentials or Cyber Trust mark. It asks about your organisation, tells you what evidence you need, checks the files you upload and shows what is still missing. This guide covers the pages, a five-step quick start, how a CISO-as-a-Service consultant uses it, and a worked example for the Promoter tier.</p></div>
         <div class="head-actions no-print"><button class="btn primary" id="ug-print">${icon('printer')} Print / save PDF</button></div></div>
       <div class="ab-jump no-print">${SECTIONS.map(([id, l]) => `<button class="chip" data-jump="${id}">${l}</button>`).join('')}</div>
       <section class="ab-sec" id="ug-pages"><h2>The pages at a glance</h2>${pages()}</section>
       <section class="ab-sec" id="ug-start"><h2>Quick start in five steps</h2>${startSteps()}</section>
+      <section class="ab-sec" id="ug-cisoaas"><h2>Using AuditPilot for CISO-as-a-Service</h2>${cisoaas()}</section>
       <section class="ab-sec" id="ug-example"><h2>Worked example: Promoter evidence for vulnerability assessment and penetration testing</h2>${example()}</section>
       <section class="ab-sec" id="ug-faq"><h2>Tips and common questions</h2>${faq()}</section>
     </div>`;

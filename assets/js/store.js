@@ -25,11 +25,12 @@ window.Store = (function () {
     na:      { label: 'Not applicable',   cls: 'na',      icon: 'minus',  rank: 7 },
   };
 
-  function fresh() { return { v: 1, profile: Object.assign({}, DEMO_PROFILE), docs: [], answers: {}, chat: null }; }
+  // plan: the health plan's settings (prepared by, start date, notes) and per-item owner / due date
+  function fresh() { return { v: 1, profile: Object.assign({}, DEMO_PROFILE), docs: [], answers: {}, chat: null, plan: {} }; }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.v === 1) { s.profile = Object.assign({ target: 'ce', dev: true }, s.profile); return s; }   // saved before tiers existed
+      if (s && s.v === 1) { s.profile = Object.assign({ target: 'ce', dev: true }, s.profile); s.plan = s.plan || {}; return s; }   // saved before tiers existed
     } catch (e) { /* ignore */ }
     return null;
   }
@@ -167,6 +168,7 @@ window.Store = (function () {
     STATUS, DEMO_PROFILE,
     get state() { return state; },
     get profile() { return state.profile; },
+    get plan() { return state.plan; },
     ctx, applicable, applicableReqs, status, checksFor, checks, domainStats, overall, reqById,
     target, isTrust, activeDomains, mandatory, canNA, stmtResult, tierVerdict, achievedTier,
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
@@ -196,6 +198,12 @@ window.Store = (function () {
     },
     clearAnswer(reqId) { delete state.answers[reqId]; save(); },
     saveChat(c) { state.chat = c; save(); },
+    setPlan(patch) { state.plan = Object.assign({}, state.plan, patch); save(); },
+    setPlanItem(id, patch) {
+      const items = Object.assign({}, state.plan.items);
+      items[id] = Object.assign({}, items[id], patch);
+      state.plan = Object.assign({}, state.plan, { items }); save();
+    },
     reset() { state = fresh(); localStorage.removeItem(KEY); save(); },
   };
 })();

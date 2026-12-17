@@ -580,7 +580,7 @@ select, .form input, .form select { font: inherit; font-size: 14px; height: 36px
 .evm .res .ic { width: 10px; height: 10px; }
 .evm em { color: var(--ink-3); font-style: normal; font-size: 11.5px; }
 .method { margin-top: 10px; }
-.head-actions { display: flex; gap: 8px; }
+.head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ------------------------------ modal / toast / form ------------------------------ */
 .modal-bg { position: fixed; inset: 0; background: rgba(11,19,36,.55); z-index: 100; display: grid; place-items: center; padding: 20px; animation: fade .15s; }
@@ -631,14 +631,14 @@ legend { font-size: 13px; font-weight: 700; padding: 0 6px; }
   .dom-grid, .grid3 { grid-template-columns: 1fr 1fr; }
   .steps { grid-template-columns: 1fr 1fr; }
   .verify-grid, .lib { grid-template-columns: minmax(0, 1fr); }
-  .lib-nav { position: static; grid-template-columns: repeat(3, 1fr); }
+  .lib-nav { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kpis { grid-template-columns: 1fr 1fr; }
   .doc-grid, .ev-cols { grid-template-columns: minmax(0, 1fr); }
   .tips { grid-template-columns: 1fr 1fr; }
   .brand-tag { display: none; }
 }
-/* below 1100px the six nav links no longer fit beside the brand: put them on their own row */
-@media (max-width: 1180px) {
+/* below 1060px the eight nav links no longer fit beside the brand: put them on their own row */
+@media (max-width: 1060px) {
   :root { --topbar: 96px; }
   .topbar { flex-wrap: wrap; align-content: center; gap: 6px 10px; padding: 6px 12px; }
   .brand { flex: 1; }
@@ -650,7 +650,8 @@ legend { font-size: 13px; font-weight: 700; padding: 0 6px; }
   .asst { grid-template-columns: minmax(0, 1fr); }
   .asst-nav { display: none; }
   .dom-grid, .grid3, .steps, .tips { grid-template-columns: 1fr; }
-  .lib-nav { grid-template-columns: 1fr 1fr; }
+  .lib-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lib-nav a { gap: 7px; padding: 8px; font-size: 13px; overflow-wrap: anywhere; }
   .hv-chat { right: 0; }
   .hv-ev { left: 16px; }
   .doc-head { flex-direction: column; }
@@ -878,7 +879,7 @@ body[data-route="guide"] .help-chip { background: rgba(20,184,166,.18); color: #
 @media (max-width: 1500px) {
   .brand-tag { display: none; }
 }
-@media (max-width: 1350px) and (min-width: 1181px) {
+@media (max-width: 1200px) and (min-width: 1061px) {
   .topbar-right .org-chip span { display: none; }
   .topbar-right .org-chip { padding: 0 9px; }
   .nav a { padding: 8px 7px; }
@@ -997,3 +998,86 @@ body[data-route="guide"] .help-chip { background: rgba(20,184,166,.18); color: #
 @media (max-width: 860px) {
   .nav a { padding: 6px 7px; font-size: 12.5px; }
 }
+
+/* ---------------- Cybersecurity health plan (#/plan) ---------------- */
+.hp .linkish { color: var(--brand); font-size: 12.5px; }
+.hp-meta { padding: 16px 18px; margin-bottom: 18px; }
+.hp-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 14px 18px; align-items: start; }
+.hp-fields > div, .hp-fields > label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hp-fields span { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.hp-fields b { font-size: 14.5px; }
+.hp-fields small { font-size: 12.5px; color: var(--ink-2); }
+.hp-in { width: 100%; font: inherit; font-size: 13px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.hp-in:focus { outline: 2px solid var(--brand-2); outline-offset: 0; border-color: transparent; }
+textarea.hp-in { resize: vertical; line-height: 1.5; font-size: 13.5px; }
+.hp-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12.5px; font-weight: 700; flex: none; }
+.hp-n .ic { width: 13px; height: 13px; }
+.p-fix .hp-n { background: var(--gap); }
+.p-check .hp-n { background: var(--review); }
+.p-good .hp-n { background: var(--pending); }
+.hp-phase, .hp-next, .hp-csa, .hp-notes, .hp-sign { margin-bottom: 18px; }
+.hp-tbl td { vertical-align: top; }
+.hp-tbl td:nth-child(3) { min-width: 240px; }
+.hp-tbl td:nth-child(4) { min-width: 180px; }
+.hp-tbl td:nth-child(5) { width: 170px; }
+.hp-tbl td:nth-child(6) { width: 150px; }
+.hp-st { color: var(--brand-ink); font-weight: 600; margin-top: 3px; }
+.hp-pill { margin-top: 5px; }
+.hp-found { display: flex; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); }
+.hp-found .ic { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--ink-3); }
+.hp-next-l { list-style: none; margin: 0; padding: 0 18px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.hp-next-l li { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 10px; }
+.hp-next-l span { color: var(--ink-2); }
+.hp-csa p { font-size: 13.5px; margin: 0 0 8px; }
+.hp-csa p .ic { width: 15px; height: 15px; color: var(--brand); vertical-align: -3px; }
+.hp-csa .card-h a .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.hp-sign-g { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.hp-sign-g > div { display: flex; flex-direction: column; gap: 4px; }
+.hp-sign-g span { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.hp-sign-g b { min-height: 20px; font-size: 14px; }
+.hp-sign-g i { display: block; border-bottom: 1px solid var(--ink-3); height: 34px; }
+.hp-sign-g small { color: var(--ink-3); font-size: 12px; }
+@media (max-width: 1180px) {
+  .hp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hp-fields .wide { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  /* plan rows become stacked blocks */
+  .hp-tbl thead { display: none; }
+  .hp-tbl tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 18px; border-bottom: 1px solid var(--line-2); }
+  .hp-tbl td { display: block; border: 0; padding: 0 !important; min-width: 0 !important; width: auto !important; }
+  .hp-tbl td:nth-child(-n+4) { grid-column: 1 / -1; }
+  .hp-next-l { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .hp-fields, .hp-sign-g { grid-template-columns: minmax(0, 1fr); }
+}
+.hp-pr { display: none; }
+@media print {
+  .hp-pr { display: inline; }
+  .hp-notes-pr { display: block; white-space: pre-wrap; font-size: 13px; }
+  .card.hp-phase, .card.hp-domcard, .card.hp-next { break-inside: auto; }
+  .hp-tbl tr { break-inside: avoid; }
+  .hp-in { border: 0; padding: 0; background: none; }
+  textarea.hp-in { resize: none; }
+  .hp-n, .hp-found { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* CISO-as-a-Service section (home) */
+.cis-sec { padding-top: 72px; padding-bottom: 24px; }
+.cis-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.cis-step { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.cis-step b { font-size: 15px; }
+.cis-step p { font-size: 13.5px; color: var(--ink-2); margin: 0; flex: 1; }
+.cis-n { position: absolute; top: 14px; right: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.cis-links { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; }
+.cis-links .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.cis-fund { display: flex; gap: 8px; margin: 16px 0 0; font-size: 13.5px; color: var(--ink-2); background: var(--brand-soft); padding: 12px 14px; border-radius: 12px; }
+.cis-fund .ic { width: 16px; height: 16px; color: var(--brand); flex: none; margin-top: 2px; }
+.cis-fund a { text-decoration: underline; }
+.hp-tbl td:nth-child(2) { min-width: 170px; }
+@media (max-width: 1180px) { .cis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cis-grid { grid-template-columns: minmax(0, 1fr); } }
+.ug-lead { max-width: 820px; color: var(--ink-2); font-size: 14.5px; margin: 0 0 14px; }
+.ug-lead a { text-decoration: underline; }
+.ug-env .pad p { font-size: 13.5px; margin: 0 0 8px; }

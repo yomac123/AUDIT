@@ -119,7 +119,7 @@ Views.checklist = function (app, args) {
       <div class="page-head">
         <div><span class="kicker">${icon('clipboard')} Self-assessment checklist · ${esc(T.name)}</span><h1>${esc(T.tier)} self-assessment checklist</h1>
           <p class="muted">The ${v.n} statements an assessor checks for ${esc(T.tier)}, in ${groups.length} domains. Tiers build on each other, so this includes ${T.rank > 1 ? 'every statement of the tiers below' : 'only the Supporter statements'}. Each one shows what is checked and the evidence to prepare.</p></div>
-        <div class="head-actions no-print"><button class="btn ghost" id="cl-csv">${icon('download')} Download CSV</button><button class="btn primary" id="cl-print">${icon('printer')} Print / save PDF</button></div>
+        <div class="head-actions no-print"><a class="btn ghost" href="#/plan">${icon('clipboard')} Health plan</a><button class="btn ghost" id="cl-csv">${icon('download')} Download CSV</button><button class="btn primary" id="cl-print">${icon('printer')} Print / save PDF</button></div>
       </div>
 
       <div class="note-bar cl-how">${icon('info')}<span><b>Answers fill in by themselves.</b> A statement turns “Yes” when evidence you upload on <a href="#/verify">Evidence verification</a> passes its checks, or when you answer it in the <a href="#/assistant">Guided assessment</a>. You can also answer any statement here. The newest input wins, and the pass rule below updates as you go.</span></div>

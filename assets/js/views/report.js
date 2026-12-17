@@ -79,7 +79,7 @@ Views.report = function (app) {
       <div class="page-head">
         <div><span class="kicker">${icon('chart')} Readiness report · ${esc(T.name)}</span><h1>${esc(p.org)}</h1>
           <p class="muted">${trust ? `CSA Cyber Trust mark · ${esc(T.edition)} · ${esc(T.tier)} tier (${T.domains} domains)${p.ot ? ' · pillars: classical cybersecurity and OT security' : ''}` : `${esc(KB.standard.name)} · ${esc(KB.standard.edition)}`} · reference date ${Engine.fmtDate(new Date(p.refDate + 'T00:00:00Z'))} · generated ${UI.fmtTime(Date.now())}</p></div>
-        <div class="head-actions no-print"><button class="btn ghost" id="json">${icon('download')} Export JSON</button><button class="btn primary" id="print">${icon('printer')} Print / save PDF</button></div>
+        <div class="head-actions no-print"><a class="btn ghost" href="#/plan">${icon('clipboard')} Health plan</a><button class="btn ghost" id="json">${icon('download')} Export JSON</button><button class="btn primary" id="print">${icon('printer')} Print / save PDF</button></div>
       </div>
 
       ${trust ? trustVerdict(T, v) : ceVerdict}

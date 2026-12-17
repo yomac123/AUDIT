@@ -44,6 +44,22 @@ Supporting pages:
     B.x.2 you answer each Cyber Essentials item instead.
   - The tier's §4.9.3 pass rule is checked live, and the checklist downloads as CSV.
   - `#/checklist/B-18` opens a domain directly.
+- **Cybersecurity health plan** (`#/plan`): the deliverable of a CISO-as-a-Service engagement (see
+  below), built from the checkup. It has three phases:
+  1. fix what blocks certification (mandatory items that are a gap or partly met);
+  2. finish the checkup (mandatory items with no evidence or answer yet);
+  3. good practice (recommendations the target doesn't require).
+
+  Each item has the action, what the checkup found, the evidence that shows it is done, an owner
+  and a target date. Owners and dates are suggested by domain and phase (30 / 60 / 90 days) and
+  can be edited. The plan also has:
+  - health by domain;
+  - a summary for management;
+  - the step to the next tier;
+  - CSA's co-funding note;
+  - sign-off lines.
+
+  Items drop off as evidence shows they are met. It prints to PDF and downloads as CSV.
 - **Readiness report** (`#/report`): verdict, certification blockers, recommendations, and the evidence index.
   Under a Cyber Trust target it adds a tier scorecard (Yes / No / N/A / open per tier against the
   §4.9.3 rule) and the statement list. You can print it or export it as JSON.
@@ -55,6 +71,27 @@ Cyber Trust tiers (WPS left on at two outlet routers, a billing system with no d
 recovery, CCTV only during business hours, a policy still in draft, high-severity
 vulnerabilities still open). You can change the company name, target and scope in the organisation
 profile (top-right chip).
+
+## CISO-as-a-Service context
+
+CSA's **CISO-as-a-Service** (SG Cyber Safe programme) lets organisations without in-house security
+expertise, mainly SMEs, engage a CSA-onboarded consultant as an outsourced Chief Information Security
+Officer. AuditPilot is framed as that consultant's toolkit and follows CSA's four steps:
+
+| CSA step | In AuditPilot |
+|---|---|
+| Cyber health checkup against the Cyber Essentials / Cyber Trust measures | Guided assessment, Evidence verification, Checklist |
+| Cybersecurity health plan | Health plan |
+| Help close the gaps | Fix advice, Evidence library, re-verifying evidence |
+| Prepare for certification (at least Cyber Essentials, then Cyber Trust) | Readiness report, Annex B |
+
+CSA's page lists three packages: Cyber Essentials, Cyber Trust and VAPT (vulnerability assessment and
+penetration testing). Eligible SMEs can get up to 70% co-funding through IMDA's SMEs Go Digital
+platform. The VAPT package links to B.18 (scans from Promoter, penetration tests at Advocate).
+The programme text is paraphrased in `assets/js/kb-cisoaas.js` (read December 2026). Funding terms
+change, so the site links to
+[CSA's page](https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/ciso-as-a-service-to-develop-cybersecurity-health-plan/)
+for the current terms.
 
 ## Targets and tiers
 
@@ -131,12 +168,13 @@ assets/js/kb-trust.js      Cyber Trust targets, 9 extra domains, 59 statements, 
 assets/js/kb-annexb.js     Annex B summary: 22 domains x 5 tiers (counts and paraphrased
                            must-haves), OT / cloud / AI counts, OT themes, risks and notes
 assets/js/kb-firm.js       checklist notes for a pentest / security-projects firm (75 statements)
+assets/js/kb-cisoaas.js    CSA's CISO-as-a-Service steps, packages and co-funding (paraphrased)
 assets/js/engine.js        extraction (pdf.js / OCR), classification, field extraction,
                            checks per document type, cross-document checks
 assets/js/store.js         state, requirement status (evidence + assistant answers), scoring
 assets/js/ui.js            shared UI helpers (icons, pills, bars, modal, toast)
 assets/js/samples.js       generated: sample manifest + cached text (offline fallback)
-assets/js/views/*.js       home, assistant, verify, library, annexb, guide, checklist, report
+assets/js/views/*.js       home, assistant, verify, library, annexb, guide, checklist, plan, report
 samples/                   generated fictional evidence (PDF + PNG)
 tools/samples-src/         HTML sources of the sample evidence
 tools/build-samples.mjs    renders the samples with headless Edge/Chrome
@@ -200,3 +238,5 @@ the same line-rebuilding logic as the app, and rewrites `assets/js/samples.js`.
   <https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf>
 - CSA, Cyber Trust mark:
   <https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/cyber-trust/>
+- CSA, CISO as-a-Service to develop Cybersecurity Health Plan:
+  <https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-certification-for-organisations/ciso-as-a-service-to-develop-cybersecurity-health-plan/>

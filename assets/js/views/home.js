@@ -3,6 +3,7 @@ window.Views = window.Views || {};
 /* ------------------------------ Overview ------------------------------ */
 Views.home = function (app) {
   const { icon, esc } = UI;
+  const C = KB.cisoaas;
   const o = Store.overall();
   const T = Store.target(), trust = T.rank > 0;
   const active = Store.activeDomains(), later = KB.domains.filter(d => !active.includes(d));
@@ -52,7 +53,7 @@ Views.home = function (app) {
       <div class="hero-copy">
         <span class="eyebrow">${icon('shield')} ${trust ? `CSA Cyber Trust mark · ${esc(T.tier)} tier` : 'CSA Cyber Essentials mark'} · 2025 edition</span>
         <h1>${trust ? 'Cyber Trust' : 'Cyber Essentials'} audits,<br><span class="grad">guided end to end.</span></h1>
-        <p class="lead">AuditPilot walks your team through every applicable CSA ${trust ? 'preparedness statement' : 'requirement'} and asks for the evidence auditors accept. It reads the PDFs and screenshots you upload, fills in what it can and explains what is still missing.</p>
+        <p class="lead">AuditPilot walks your team, or your CISO-as-a-Service consultant, through every applicable CSA ${trust ? 'preparedness statement' : 'requirement'} and asks for the evidence auditors accept. It reads the PDFs and screenshots you upload, fills in what it can and explains what is still missing.</p>
         <div class="cta-row">
           <a class="btn primary lg" href="#/assistant">${icon('chat')} Start guided assessment</a>
           <a class="btn ghost-light lg" href="#/verify">${icon('upload')} Try evidence verification</a>
@@ -166,6 +167,17 @@ Views.home = function (app) {
       </div>
       <div class="dom-grid">${domainCards()}</div>
     </div>
+  </section>
+
+  <section class="wrap cis-sec" id="cisoaas">
+    <div class="section-head">
+      <span class="kicker">${icon('users')} ${esc(C.name)}</span>
+      <h2>Built for CISO-as-a-Service consultants</h2>
+      <p class="muted">${esc(C.what)} AuditPilot follows the same four steps as CSA’s programme, so a consultant can run the checkup, hand over the health plan and take the organisation to certification.</p>
+    </div>
+    <div class="cis-grid">${C.steps.map((s, i) => `<div class="cis-step"><span class="cis-n">${i + 1}</span><div class="flow-ic">${icon(s.icon)}</div><b>${esc(s.csa)}</b><p>${esc(s.what)}</p>
+      <div class="cis-links">${s.pages.map(([h, l]) => `<a href="${h}">${esc(l)} ${icon('arrow')}</a>`).join('')}</div></div>`).join('')}</div>
+    <p class="cis-fund">${icon('info')}<span><b>Co-funding.</b> ${esc(C.funding)} ${esc(C.vapt)} Terms change, so check <a href="${esc(C.url)}" target="_blank" rel="noopener">CSA’s CISO-as-a-Service page</a>.</span></p>
   </section>
 
   <section class="wrap journey">
